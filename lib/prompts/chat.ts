@@ -59,6 +59,12 @@ export function replyNote(history: Message[], message: string, voice = false, ha
   return `[35 to 80 words, fewer for small talk. Answer first, be specific to them, end on the line that lands.${noQuestion}${leaf} Then the <next> line, unless this is grief or a goodbye.]`
 }
 
+/**
+ * The prompt ends with example conversations written the same way as the real one. Without a clear
+ * break, a short message ("I got the promotion!!") was answered as if it followed the last example.
+ */
+export const CONVERSATION_STARTS = '\n## The real conversation\nThe examples are over. They were other people: nothing that happened to them happened to this seeker. Answer only what this seeker says below.'
+
 export function buildPrompt(
   passages: Passage[],
   history: Message[],
@@ -75,7 +81,7 @@ export function buildPrompt(
   return [
     // What never changes comes first, so providers can cache it.
     systemPrompt ?? SYSTEM_PROMPT_V3,
-    '',
+    CONVERSATION_STARTS,
     historyBlock,
     ...(passages.length
       ? ['--- Found in the books for their next message (reference | what it says). Often none fits. ---', passageBlock(passages), '--- End ---']

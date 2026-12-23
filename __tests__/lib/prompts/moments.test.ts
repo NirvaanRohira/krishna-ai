@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { harmHelpline, momentOf } from '@/lib/prompts/moments'
-import { buildPrompt, replyNote } from '@/lib/prompts/chat'
+import { buildPrompt, CONVERSATION_STARTS, replyNote } from '@/lib/prompts/chat'
 
 describe('moments handled in code, not left to the model', () => {
   it('recognises being hurt at home in English, Hinglish and Hindi', () => {
@@ -40,5 +40,16 @@ describe('moments handled in code, not left to the model', () => {
     const t = performance.now()
     momentOf('husband '.repeat(5000) + 'mother hits '.repeat(5000))
     expect(performance.now() - t).toBeLessThan(200)
+  })
+})
+
+describe('where the examples end', () => {
+  it('says so between the last example and the person, on the first message and later ones', () => {
+    for (const history of [[], [{ role: 'user' as const, content: 'hello there' }, { role: 'assistant' as const, content: 'Hello, friend.' }]]) {
+      const prompt = buildPrompt([], history, 'I got the promotion!!')
+      const start = prompt.indexOf(CONVERSATION_STARTS)
+      expect(start).toBeGreaterThan(prompt.lastIndexOf("Seeker: my dad's surgery is tomorrow"))
+      expect(prompt.indexOf(history[0]?.content ?? 'I got the promotion!!')).toBeGreaterThan(start)
+    }
   })
 })

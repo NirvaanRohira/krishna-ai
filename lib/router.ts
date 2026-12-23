@@ -15,6 +15,11 @@ const GPT_OSS = 'openai/gpt-oss-120b'
 // "Preview" at Groq: it can disappear at short notice, so it must never stand alone.
 const QWEN = 'qwen/qwen3.8-27b'
 
+// 23 Dec 2026, 15 made-up messages: the order is the same for every kind of message, because at Groq
+// nothing beats GPT-OSS at any of them. Qwen is no better in English, writes broken Hindi and
+// Hinglish, and costs about three times as much, so it only steps in when GPT-OSS is busy or down.
+// DeepSeek V4.1 Flash wrote best and cheapest in the trial; it needs a host and a privacy decision first.
+
 export type Route = { lang: Lang; kind: Kind }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

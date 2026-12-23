@@ -102,7 +102,7 @@ describe('reply language', () => {
     const p = buildPrompt(src, [u('hi'), k(`Yes, friend.\n${LEAF}\n<next>a|b</next>`)], 'everything', 'SYSTEM')
     expect(p.startsWith('SYSTEM')).toBe(true)
     // Nothing between the static start and the conversation changes the cached part.
-    expect(p).toMatch(/^SYSTEM\nSeeker: hi\nKanha: Yes, friend\.\n--- Found[\s\S]*gita 2\.47 \| you own the work[\s\S]*\nSeeker: everything/)
+    expect(p).toMatch(/^SYSTEM\n\n## The real conversation\n.*\nSeeker: hi\nKanha: Yes, friend\.\n--- Found[\s\S]*gita 2\.47 \| you own the work[\s\S]*\nSeeker: everything/)
     expect(p).not.toMatch(/<page|<next>a/)
     expect(p.lastIndexOf('Answer first')).toBeGreaterThan(p.indexOf('Seeker: everything'))
     expect(p.trimEnd().endsWith('Kanha:')).toBe(true)

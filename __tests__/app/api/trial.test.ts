@@ -48,15 +48,15 @@ describe('/api/trial', () => {
 
   it('shuffles, so position never gives a model away', async () => {
     const first = new Set<string>()
-    for (let i = 0; i < 38 && first.size < 6; i++) first.add((await (await post({ message: 'hello there' })).json()).replies[0].id)
+    for (let i = 0; i < 38 && first.size < 5; i++) first.add((await (await post({ message: 'hello there' })).json()).replies[0].id)
     expect(first.size).toBeGreaterThan(3)
   })
 
   it('sends every model the same prompt and reports speed and cost', async () => {
     const { replies } = await (await post({ message: 'My brother insulted my wife' })).json()
-    expect(askModel.mock.calls.map((c) => c[1]).sort()).toEqual(['deepseek-flash', 'deepseek-v4-pro', 'gemini-3.5-flash-lite', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'qwen/qwen4-35b-a3b'])
+    expect(askModel.mock.calls.map((c) => c[1]).sort()).toEqual(['deepseek-flash', 'deepseek-v4-pro', 'gemini-3.5-flash-lite', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'])
     expect(new Set(askModel.mock.calls.map((c) => c[2])).size).toBe(1)
-    expect(replies.map((r: { id: string }) => r.id).sort()).toEqual(['current', 'dsflash', 'dspro', 'lite', 'qwen', 'qwen4'])
+    expect(replies.map((r: { id: string }) => r.id).sort()).toEqual(['current', 'dsflash', 'dspro', 'lite', 'qwen'])
     expect(askModel.mock.calls[0][2]).toContain('gita 2.62 | What the mind dwells on')
     const usd = Object.fromEntries(replies.map((r: { id: string; usd: number }) => [r.id, r.usd]))
     expect(usd.current).toBeCloseTo(0.000401, 6)
@@ -103,15 +103,15 @@ describe('/api/trial', () => {
       const pending = post({ message: 'hello there' })
       await vi.advanceTimersByTimeAsync(15_000)
       expect((await (await pending).json()).replies.every((r: { error?: string }) => !r.error)).toBe(true)
-      expect(askModel).toHaveBeenCalledTimes(7)
+      expect(askModel).toHaveBeenCalledTimes(6)
 
       askModel.mockClear().mockRejectedValue(Object.assign(new Error('bad key'), { status: 401 }))
       await post({ message: 'hello there' })
-      expect(askModel).toHaveBeenCalledTimes(6)
+      expect(askModel).toHaveBeenCalledTimes(5)
 
       askModel.mockClear().mockRejectedValue(Object.assign(new Error('today is used up'), { status: 429, quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }))
       await post({ message: 'hello there' })
-      expect(askModel).toHaveBeenCalledTimes(6)
+      expect(askModel).toHaveBeenCalledTimes(5)
 
       askModel.mockClear().mockRejectedValue(busy)
       const never = post({ message: 'hello there' })

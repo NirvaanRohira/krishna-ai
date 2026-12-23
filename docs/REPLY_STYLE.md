@@ -88,14 +88,14 @@ Self-harm is caught earlier by the guardrail and gets a fixed reply with helplin
 
 ## Choosing the model: the blind trial
 
-`/trial#<key>` shows up to six replies to the same message: the current model, Qwen 3.8 27B, DeepSeek V4.1
-Flash and V4 Pro, Qwen 4 35B and Gemini 3.5 Flash-Lite, in random order with the names hidden until six are judged. All get the real prompt, `ReplyGate`, the
+`/trial#<key>` shows up to five replies to the same message: the current model, Qwen 3.8 27B, DeepSeek V4.1
+Flash and V4 Pro, and Gemini 3.5 Flash-Lite, in random order with the names hidden until six are judged. All get the real prompt, `ReplyGate`, the
 fixed safety replies and the helplines, so only the writing differs. Picks stay in the browser; the
 server stores nothing. It also measures speed and cost per reply.
 
 - The contestants are in `lib/trial.ts`. Models are pinned by name, never by a "latest" alias, which can
-  change in the middle of a comparison. Dropped on 23 Dec: Helium (slow, costly), GLM-5.3-Flash on NVIDIA's
-  free service (never answered within 30s), Gemma 4 31B on the Gemini API (2 of 7 answers, 20s+).
+  change in the middle of a comparison. Dropped on 23 Dec: Helium (slow, costly), GLM-5.3-Flash and Qwen 4 35B on
+  NVIDIA's free service (never answered within 30s), Gemma 4 31B on the Gemini API (2 of 7 answers, 20s+).
 - A busy model (rate limit, overload) is asked again for up to 48 seconds; only the successful try is timed.
   If one still fails, the others are shown and the failure is counted in the result.
 - First live runs, 23 Dec 2026: the current model took about 0.9s and $1.60 per 1,000 replies; Helium
@@ -118,6 +118,20 @@ is busy or down before it has said anything, the next is asked at once. The idea
 BEST-Route (github.com/microsoft/best-route-llm, MIT); their code is a research project that trains a router
 and needs a GPU server to run it, so only the idea is used. Groq's free limits are per model, so a second
 model also adds free capacity. Every model listed must run at a host the privacy notice names.
+
+Today the order is the same for every message (GPT-OSS 120B, then Qwen 3.8 27B). What 15 made-up messages
+showed on 23 Dec 2026, read by one reviewer, so treat it as a first look and not a score:
+
+| Model | Speed | $ per 1,000 replies | Writing |
+|---|---|---|---|
+| GPT-OSS 120B (Groq) | 0.3-1.0s | 0.5-1.2 | correct but flat; drifts into advice-speak |
+| Qwen 3.8 27B (Groq, preview) | 0.4-1.1s | 2.3-3.3 | uneven English, broken Hindi and Hinglish |
+| **DeepSeek V4.1 Flash** | 0.9-2.1s | **0.15-0.4** | best of the set, natural Hindi and Hinglish |
+| DeepSeek V4 Pro | 1.3-3.6s | 0.5-2.0 | close to Flash, slower and dearer |
+| Gemini 3.5 Flash-Lite | 1.4-6.0s | 0.9-1.3 | lively, sometimes invents facts about the person |
+
+DeepSeek's own service stores data in China and may train on it, so people's messages must not go there. The
+model is also sold by US hosts; using one means naming it in the privacy notice first.
 
 ## Changing it
 

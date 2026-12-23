@@ -10,10 +10,10 @@ import { log } from '@/lib/log'
 // Open only with a private link, and only until TRIAL_ENDS. Nothing typed or answered is stored.
 
 /**
- * US dollars per million tokens, list prices on 23 Dec 2026 from each provider's page (Qwen 4:
- * openrouter.ai/models, because NVIDIA's test service is free). DeepSeek doubles at its peak hours.
+ * US dollars per million tokens, list prices on 23 Dec 2026 from each provider's page. DeepSeek
+ * doubles at its peak hours.
  * `body` turns thinking off or down; every provider spells that differently.
- * Tried and dropped the same day: GLM-5.3-Flash on NVIDIA (no answer in 30s, 7 times of 7),
+ * Tried and dropped the same day: GLM-5.3-Flash and Qwen 4 35B on NVIDIA's free service (never answered in 30s),
  * Gemma 4 31B on the Gemini API (2 answers of 7, over 20s each), Gemini Helium (too slow and costly).
  */
 export const CONTESTANTS = {
@@ -21,7 +21,6 @@ export const CONTESTANTS = {
   qwen: { provider: 'groq', model: 'qwen/qwen3.8-27b', body: { reasoning_effort: 'none' }, name: 'Qwen 3.8 27B (on Groq)', usd: { in: 0.8, cached: 0.8, out: 4 } },
   dsflash: { provider: 'deepseek', model: 'deepseek-flash', body: { thinking: { type: 'disabled' } }, name: 'DeepSeek V4.1 Flash', usd: { in: 0.15, cached: 0.003, out: 0.6 } },
   dspro: { provider: 'deepseek', model: 'deepseek-v4-pro', body: { thinking: { type: 'disabled' } }, name: 'DeepSeek V4 Pro', usd: { in: 0.66, cached: 0.022, out: 1.98 } },
-  qwen4: { provider: 'nvidia', model: 'qwen/qwen4-35b-a3b', body: { chat_template_kwargs: { enable_thinking: false } }, name: 'Qwen 4 35B (on NVIDIA)', usd: { in: 0.02, cached: 0.02, out: 0.15 } },
   lite: { provider: 'gemini', model: 'gemini-3.5-flash-lite', body: { reasoning_effort: 'minimal' }, name: 'Gemini (3.5 Flash-Lite)', usd: { in: 0.3, cached: 0.03, out: 2.5 } },
 } as const satisfies Record<string, Contestant>
 type Contestant = { provider: string; model: string; body: Record<string, unknown>; name: string; usd: { in: number; cached: number; out: number } }
