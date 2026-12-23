@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { ChatWindow } from '@/components/ChatWindow'
 
 const MESSAGES = [
@@ -12,6 +12,17 @@ describe('ChatWindow', () => {
     render(<ChatWindow messages={MESSAGES} onSend={vi.fn()} loading={false} />)
     expect(screen.getByText('My brother wronged me')).toBeTruthy()
     expect(screen.getByText(/The Gita speaks of this directly/)).toBeTruthy()
+  })
+
+  it('offers what they could say next under the last reply, and sends it when tapped', () => {
+    const onSend = vi.fn()
+    const msgs = [...MESSAGES, { role: 'assistant' as const, content: 'Leave the door on the latch.\n<next>But he never said sorry|How do I start?</next>' }]
+    const { rerender } = render(<ChatWindow messages={msgs} onSend={onSend} loading={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'But he never said sorry' }))
+    expect(onSend).toHaveBeenCalledWith('But he never said sorry')
+    // Not while a reply is being written.
+    rerender(<ChatWindow messages={msgs} onSend={onSend} loading />)
+    expect(screen.queryByRole('button', { name: 'How do I start?' })).toBeNull()
   })
 
   it('renders an InputBar', () => {

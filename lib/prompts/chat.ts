@@ -1,4 +1,7 @@
-import { SYSTEM_PROMPT_V2 } from '@/lib/prompts/system_v2'
+import { SYSTEM_PROMPT_V3 } from '@/lib/prompts/system_v3'
+import { parseRef, splitReply } from '@/lib/scripture-page'
+import { MOMENT_NOTES, momentOf } from '@/lib/prompts/moments'
+import { missingGitaVerse } from '@/lib/verses/life'
 
 function formatRef(source: string, bookChapter: string | number, verse: string | number): string {
   const src = String(source)
@@ -35,69 +38,43 @@ const LANGUAGE_NAMES: Partial<Record<Lang, string>> = {
  */
 export function replyLanguageLine(message: string, voice = false): string {
   const name = LANGUAGE_NAMES[detectLanguage(message)]
-  if (!name) return ''
+  // Said out loud for English too: with Hindi in the prompt's examples, silence isn't enough.
+  if (!name) return '[Reply in the language the seeker just wrote in, which looks like English. Not Hindi.]'
   return voice
     ? `[Speak your entire reply in ${name}.]`
-    : `[Write your entire reply in ${name}: the reflection, the question, and every part of a page except its ref.]`
+    : `[Write your entire reply in ${name}: your words, the leaf (except its ref) and the next line.]`
 }
+
+const shortRef = (ref: string) => { const p = parseRef(ref); return p.text === 'gita' ? `gita ${p.chapter}.${p.verse}` : ref }
+const lastReply = (history: Message[]) => [...history].reverse().find((m) => m.role === 'assistant')?.content ?? ''
+const wordsOf = (content: string) => splitReply(content).flatMap((x) => (x.kind === 'text' ? [x.text] : [])).join('\n')
 
 /**
- * When to open the book is decided here, not left to the model: left alone it kept asking
- * "one more question" and the page never opened. One question to find the root, then the
- * page. A seeker who has already said a lot gets the page straight away. After a page,
- * the conversation can breathe for a couple of turns before the next one.
- * Only applies when passages were retrieved (no sources means no page is possible).
+ * The note placed right before the reply, where models follow instructions best. Two things are
+ * decided here rather than left to the model, because left alone it gets them wrong:
+ *  - questions: having asked one, it asks another, and the person never gets an answer;
+ *  - the verse leaf: it attaches one to everything, or repeats the same verse.
+ * What it writes is checked again on the way out (lib/reply-gate.ts).
  */
-// A spoken reply has no <page> to look for; it shared scripture when it names a text or its
-// people (English and Hindi).
-const SPOKEN_SCRIPTURE = /\b(Gita|Bhagavatam|Upanishads?|Yoga Sutras?|Arjuna|Uddhava|Patanjali)\b|गीता|भागवत|उपनिषद|अर्जुन|उद्धव|योग ?सूत्र/i
+export function replyNote(history: Message[], message: string, voice = false): string {
+  const moment = momentOf(message)
+  if (moment !== 'ordinary') return `[${voice ? 'Spoken reply. ' : ''}${MOMENT_NOTES[moment]}]`
 
-function sharedScripture(content: string, voice: boolean): boolean {
-  return content.includes('<page') || (voice && SPOKEN_SCRIPTURE.test(content))
+  const missing = missingGitaVerse(message)
+  if (missing) return `[${voice ? 'Spoken reply. ' : ''}${missing} Say so kindly in your first sentence, make nothing up about it, and ask what they were looking for. Under 50 words. No verse leaf.]`
+
+  const last = lastReply(history)
+  const asked = /[?？]["”’)\s]*$/.test(wordsOf(last))
+  const noQuestion = asked ? ' You asked them something last time, so answer now and ask nothing.' : ''
+  if (voice) return `[Spoken reply: 25 to 60 words, answer first, plain sentences someone would say aloud.${noQuestion} No <page>, no <next>.]`
+
+  const used = [...new Set(history.flatMap((m) => (m.role === 'assistant' ? splitReply(m.content) : []))
+    .flatMap((x) => (x.kind === 'page' && x.page.ref ? [shortRef(x.page.ref)] : [])))]
+  const leaf = !last.includes('<page')
+    ? ` If something hurts or a real choice is in front of them, and one of your verses truly says what you say, add its leaf${used.length ? ` (not ${used.join('; ')}, already shown)` : ''}.`
+    : ' No verse leaf this time.'
+  return `[35 to 80 words, fewer for small talk. Answer first, be specific to them, end on the line that lands.${noQuestion}${leaf} Then the <next> line, unless this is grief or a goodbye.]`
 }
-
-function journeyState(history: Message[], message: string, hasSources: boolean, voice = false): 'open' | 'hold' | 'free' {
-  if (!hasSources) return 'free'
-  let since = 0
-  let hadPage = false
-  for (const m of history) {
-    if (m.role !== 'assistant') continue
-    if (sharedScripture(m.content, voice)) { hadPage = true; since = 0 } else since++
-  }
-  const words = message.trim().split(/\s+/).filter(Boolean).length
-  const due = hadPage ? since >= 2 : since >= 1 || words >= 18
-  if (due) return 'open'
-  // Right after a page, the conversation breathes: no new page until it is due again.
-  // Left alone the model opened one on nearly every turn, and a book every reply stops
-  // feeling like anything.
-  return hadPage ? 'hold' : 'free'
-}
-
-/** True when this reply is meant to open the book (used to log when the model doesn't). */
-export function pageDue(history: Message[], message: string, hasSources: boolean): boolean {
-  return journeyState(history, message, hasSources) === 'open'
-}
-
-/**
- * The directive placed right before the reply. In voice mode the same rhythm (find the root,
- * then share one teaching, then let it breathe) is said as speech: the page directives would
- * override the voice instructions, because the last instruction wins.
- */
-export function journeyLine(history: Message[], message: string, hasSources: boolean, voice = false): string {
-  const state = journeyState(history, message, hasSources, voice)
-  if (voice) return state === 'open' ? VOICE_OPEN : state === 'hold' ? VOICE_HOLD : VOICE_FREE
-  return state === 'open' ? OPEN_PAGE : state === 'hold' ? HOLD_PAGE : ''
-}
-
-const OPEN_PAGE = '[Now open the page. You know enough. In one or two sentences name what is underneath, close to the seeker\'s own words (do not begin with "You feel", "You\'re feeling" or "You sense"), then write exactly one <page ref="..." title="..."> with <moment>, <teaching>, <life> and <practice>, exactly in the format above, using a REFERENCE from the retrieved context, then one closing question. Do not ask another question before the page. Skip the page only if this message is a greeting, light small talk, or something outside your domain.]'
-
-const VOICE_OPEN = '[Spoken reply. You know enough now. First, in one short sentence and close to their own words, say what seems to be underneath (do not begin with "You feel" or "You\'re feeling"). Then share one moment from the retrieved passages the way you would tell a friend: who was there and what happened, in one or two sentences, and what it might mean for them, in one sentence. End with one simple question. About 60 to 90 words. No <page>, no headings or labels, no chapter or verse numbers.]'
-
-const VOICE_HOLD = '[Spoken reply. You shared a teaching a moment ago; now just stay with what they said, in two or three warm, specific sentences, and end with one simple question. No scripture this time.]'
-
-const VOICE_FREE = '[Spoken reply: two to four short sentences, warm and specific to what they said, ending with one simple question. No <page>, no headings, no lists.]'
-
-const HOLD_PAGE = '[Do not open a page in this reply. A page was opened a moment ago; now stay with what they just said, in two to four sentences of your own, warmly and specifically, and end with one question. No scripture citations in this reply.]'
 
 export function buildPrompt(
   sources: RRFResult[],
@@ -117,22 +94,22 @@ export function buildPrompt(
     .join('\n')
 
   const historyBlock = history
-    .map((m) => `${m.role === 'user' ? 'Seeker' : 'Yogi'}: ${m.content}`)
+    // Its own words only: old leaves and suggestions would teach it to repeat them, and cost tokens.
+    .map((m) => (m.role === 'user' ? `Seeker: ${m.content}` : `Kanha: ${wordsOf(m.content)}`))
     .join('\n')
 
   return [
-    systemPrompt ?? SYSTEM_PROMPT_V2,
+    systemPrompt ?? SYSTEM_PROMPT_V3,
     '',
-    '--- Retrieved context ---',
-    anchorBlock,
-    contextBlock,
-    '--- End context ---',
+    ...(anchorBlock || contextBlock
+      ? ['--- Passages found for this question (Sanskrit, for reference) ---', anchorBlock, contextBlock, '--- End ---']
+      : []),
     '',
     historyBlock,
     `Seeker: ${message}`,
-    journeyLine(history, message, sources.length > 0, voice),
+    replyNote(history, message, voice),
     replyLanguageLine(message, voice),
-    'Yogi:',
+    'Kanha:',
   ]
     .filter(Boolean)
     .join('\n')

@@ -34,10 +34,10 @@ class VoiceCoreTest {
         assertEquals(emptyList<String>(), s.next("I hear you. That is heavy. What happened? Tell me.", final = true))
     }
 
-    @Test fun `Hindi danda ends a sentence, and a page is spoken as prose`() {
+    @Test fun `Hindi danda ends a sentence, and the leaf is not read out`() {
         assertEquals(listOf("मैं सुन रहा हूँ।"), SpokenSentences().next("मैं सुन रहा हूँ। आगे"))
         val page = """Listen. <page ref="bhagavad_gita chapter 2 verse 47" title="Your work"><moment>Arjuna stands still.</moment><teaching>Act without clinging.</teaching></page>"""
-        assertEquals("Listen. From the Gita. Your work. Arjuna stands still. Act without clinging.", SpokenSentences.toSpeech(page))
+        assertEquals("Listen.", SpokenSentences.toSpeech(page))
     }
 
     @Test fun `speech posts the text and language and returns the audio`() = runTest {

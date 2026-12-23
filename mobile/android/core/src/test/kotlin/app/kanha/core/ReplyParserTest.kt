@@ -40,6 +40,17 @@ What would that sentence be?"""
         assertEquals(listOf(ReplySegment.Text("That sounds heavy. What wears on you most?")), ReplyParser.split("That sounds heavy. What wears on you most?"))
     }
 
+    @Test fun `what they might say next is two short plain lines, closing tag or not`() {
+        assertEquals(listOf("But what if I fail?", "Okay"), ReplyParser.nextReplies("Hi.\n<next>But what if I fail?|Okay</next>"))
+        assertEquals(listOf("But why?", "Okay"), ReplyParser.nextReplies("Hi.\n<next>But why? | Okay"))
+        assertEquals(emptyList<String>(), ReplyParser.nextReplies("Hi."))
+        assertEquals(listOf("a", "b"), ReplyParser.nextReplies("<next>a|b|c</next>"))
+        assertEquals(listOf("ok"), ReplyParser.nextReplies("<next><b>ok|${"x".repeat(81)}|ok</next>"))
+        for (cut in listOf("Hi.\n<ne", "Hi.\n<next>But wh", "Hi.\n<next>But why?|Ok</next>")) {
+            assertEquals(listOf(ReplySegment.Text("Hi.")), ReplyParser.split(cut))
+        }
+    }
+
     @Test fun `references read as people say them`() {
         assertEquals("Bhagavad Gita 3.35", ReplyParser.refLabel("bhagavad_gita chapter 3 verse 35"))
         assertEquals("Srimad Bhagavatam 11.17.57", ReplyParser.refLabel("srimad_bhagavatam Skandha 11 Chapter 17 verse 57"))

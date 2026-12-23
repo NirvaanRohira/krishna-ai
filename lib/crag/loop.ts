@@ -9,8 +9,6 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 type Message = { role: 'user' | 'assistant'; content: string }
 
-const GIVE_UP = "I cannot find relevant guidance in the sacred texts for this question. Please consider consulting a qualified spiritual teacher or counselor."
-
 async function generate(
   prompt: string,
   onChunk?: (chunk: string) => Promise<void>
@@ -81,6 +79,8 @@ export async function runCRAG(
     return { response, sources: bestSources }
   }
 
-  // Hard give-up: retrieval returned nothing across all attempts
-  return { response: GIVE_UP, sources: [] }
+  // Retrieval returned nothing at all. The person still said something real, so answer them as a
+  // friend would, without a verse (no sources means no leaf is asked for).
+  const prompt = buildPrompt([], history, options.originalMessage ?? query, options.systemPrompt, [], { voice: options.voice })
+  return { response: await generate(prompt, options.onChunk), sources: [] }
 }

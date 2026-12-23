@@ -1,6 +1,6 @@
 // Reports margin / padding / gap values in app/globals.css that are off the 4px grid
-// (docs/DESIGN.md: spacing is a multiple of 4px; 2px only for nudges). The book's typeset
-// pages (book, leaf, share-card, todays-verse rules) are exempt. Exits 1 if any are found.
+// (docs/DESIGN.md: spacing is a multiple of 4px; 2px only for nudges). Share-card
+// rules are exempt. Exits 1 if any are found.
 //
 //   node scripts/audit/spacing-grid.mjs [path/to.css]
 
@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 
 const file = process.argv[2] ?? 'app/globals.css'
 const css = readFileSync(file, 'utf8')
-const SKIP = /book|leaf|share-card|todays-verse/
+const SKIP = /share-card/
 const PROP = /(?<![\w-])((?:margin|padding)(?:-[a-z-]+)?|gap|row-gap|column-gap)\s*:\s*([^;{}]+);/g
 const NUM = /(?<![\w.#-])(-?\d*\.?\d+)(rem|px)\b/g
 const off = []

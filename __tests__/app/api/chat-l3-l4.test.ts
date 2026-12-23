@@ -101,7 +101,7 @@ describe('POST /api/chat — L3 structural lookup + L4 context retrieval + real 
 
   it('SIMPLE path calls queryStructuralLookup with keywords from the message', async () => {
     const { POST } = await import('@/app/api/chat/route')
-    await parseStream(await POST(makeRequest({ message: 'fear death dying' })))
+    await parseStream(await POST(makeRequest({ message: 'fear death dying Gita' })))
     expect(queryStructuralLookup).toHaveBeenCalledWith(
       expect.arrayContaining(['fear', 'death', 'dying']),
       expect.anything()
@@ -135,7 +135,7 @@ describe('POST /api/chat — L3 structural lookup + L4 context retrieval + real 
     const router = await import('@/lib/retrieval/complexityRouter')
     vi.mocked(router.classifyComplexity).mockResolvedValue('COMPLEX')
     const { POST } = await import('@/app/api/chat/route')
-    await parseStream(await POST(makeRequest({ message: 'I feel consumed by grief over my father' })))
+    await parseStream(await POST(makeRequest({ message: 'Arjuna grieves, and I feel consumed too' })))
     expect(queryStructuralLookup).toHaveBeenCalled()
   })
 
@@ -143,7 +143,7 @@ describe('POST /api/chat — L3 structural lookup + L4 context retrieval + real 
     const router = await import('@/lib/retrieval/complexityRouter')
     vi.mocked(router.classifyComplexity).mockResolvedValue('COMPLEX')
     const { POST } = await import('@/app/api/chat/route')
-    await parseStream(await POST(makeRequest({ message: 'deep existential question' })))
+    await parseStream(await POST(makeRequest({ message: 'deep existential question about the Gita' })))
     expect(getContextVector).not.toHaveBeenCalled()
   })
 
@@ -168,7 +168,7 @@ describe('POST /api/chat — L3 structural lookup + L4 context retrieval + real 
   it('L3 anchor results are passed to the prompt builder as context', async () => {
     queryStructuralLookup.mockResolvedValue([FAKE_L3_RESULT])
     const { POST } = await import('@/app/api/chat/route')
-    await parseStream(await POST(makeRequest({ message: 'I fear dying' })))
+    await parseStream(await POST(makeRequest({ message: 'I fear dying, what does the Gita say' })))
     // generateTextStream should have been called with a prompt referencing the anchor
     const promptArg = (generateTextStream.mock.calls[0] as [string])[0]
     expect(promptArg).toContain('Fear of death')

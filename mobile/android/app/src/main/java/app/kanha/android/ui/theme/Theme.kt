@@ -60,12 +60,17 @@ private val ParchmentScheme = lightColorScheme(
 private val KanhaType = Typography(
     displayLarge = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal, fontSize = 56.sp, lineHeight = 56.sp),
     headlineMedium = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal, fontSize = 28.sp, lineHeight = 32.sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal, fontSize = 18.sp, lineHeight = 24.sp),
     titleLarge = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal, fontSize = 22.sp, lineHeight = 28.sp),
     bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 17.sp, lineHeight = 26.sp),
     bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 22.sp),
     labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 16.sp),
     bodySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 13.sp, lineHeight = 19.sp),
 )
+
+/** Gold used as text (references, labels): plain gold is too pale to read on parchment. */
+@Composable
+fun goldText(): Color = if (isSystemInDarkTheme()) Kanha.Gold else Kanha.GoldText
 
 @Composable
 fun KanhaTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {

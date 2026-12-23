@@ -18,13 +18,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.kanha.android.ui.BookPageContent
 import app.kanha.android.ui.Disclaimer
-import app.kanha.android.ui.OpeningBook
+import app.kanha.android.ui.VerseContent
+import app.kanha.android.ui.VerseLeaf
 import app.kanha.core.KanhaApi
 import app.kanha.core.Lang
 
-/** Today's verse as a page of the book. [onBack] is null when shown as a tab. */
+/** Today's verse, already open. [onBack] is null when shown as a tab. */
 @Composable
 fun VerseScreen(api: KanhaApi, lang: Lang, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
     val vm: VerseViewModel = viewModel(key = "verse-${lang.code}") { VerseViewModel(api, lang) }
@@ -50,9 +50,9 @@ fun VerseScreen(api: KanhaApi, lang: Lang, onBack: (() -> Unit)?, modifier: Modi
             }
             is VerseState.Ready -> {
                 val v = s.verse
-                OpeningBook(
-                    BookPageContent("${if (hi) "भगवद् गीता" else "Bhagavad Gita"} ${v.bookChapter}.${v.verse}", v.title, v.moment, v.teaching, v.life, v.practice),
-                    complete = true, animate = true, hi = hi,
+                VerseLeaf(
+                    VerseContent("${if (hi) "भगवद् गीता" else "Bhagavad Gita"} ${v.bookChapter}.${v.verse}", v.title, v.moment, v.teaching, v.life, v.practice),
+                    hi = hi, alwaysOpen = true,
                 )
             }
         }

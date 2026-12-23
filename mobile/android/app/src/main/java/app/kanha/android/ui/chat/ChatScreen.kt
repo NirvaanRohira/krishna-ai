@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kanha.android.ui.Disclaimer
 import app.kanha.android.ui.Mark
-import app.kanha.android.ui.OpeningBook
-import app.kanha.android.ui.pageContent
+import app.kanha.android.ui.VerseLeaf
+import app.kanha.android.ui.verseContent
 import app.kanha.core.Lang
 import app.kanha.core.ReplyParser
 import app.kanha.core.ReplySegment
@@ -103,6 +103,10 @@ fun ChatScreen(vm: ChatViewModel, api: KanhaApi, lang: Lang, onVoice: () -> Unit
                             }
                         }
                     }
+                    // Two things they might say next, on their side of the conversation.
+                    val last = messages.lastOrNull()
+                    val next = if (sending || last == null || last.fromSeeker || last.failed) emptyList() else ReplyParser.nextReplies(last.text)
+                    if (next.isNotEmpty()) item(key = "next") { NextReplies(next, onPick = { vm.send(it) }) }
                     notice?.let { n -> item { Text(n, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) } }
                 }
             }
@@ -127,14 +131,14 @@ fun ChatScreen(vm: ChatViewModel, api: KanhaApi, lang: Lang, onVoice: () -> Unit
     }
 }
 
-/** What to expect: Kanha listens first, and opens the book only when it has understood. */
+/** What to expect: a few honest words back, and room to disagree. */
 @Composable
 private fun EmptyState(hi: Boolean, enabled: Boolean, onPick: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (hi) "आपके मन में क्या है?" else "What’s on your mind?", style = MaterialTheme.typography.headlineMedium)
         Text(
-            if (hi) "कान्हा पहले सुनता है, और शायद एक-दो सवाल पूछे। जब बात समझ आ जाए, तब वह आपके लिए गीता का एक पृष्ठ खोलता है।"
-            else "Kanha listens first, and may ask you a question or two. Once it understands, it opens the Gita to a page for your situation.",
+            if (hi) "वैसे ही कहिए, जैसे किसी दोस्त से कहते हैं। कान्हा थोड़े और सच्चे शब्दों में जवाब देता है। न मानें, तो कह दीजिए।"
+            else "Say it the way you’d say it to a friend. Kanha answers in a few honest words. If you don’t agree, say so.",
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         for (s in starters(hi)) {
@@ -154,6 +158,17 @@ private fun starters(hi: Boolean) = if (hi) listOf(
     "My mind won’t settle.",
     "I’m finding it hard to forgive someone.",
 )
+
+@Composable
+private fun NextReplies(options: List<String>, onPick: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (o in options) {
+            OutlinedButton(onClick = { onPick(o) }, shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp), modifier = Modifier.widthIn(max = 320.dp).heightIn(min = 44.dp)) {
+                Text(o, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
 
 @Composable
 private fun SeekerBubble(text: String) {
@@ -183,7 +198,7 @@ private fun KanhaReply(m: ChatMessage, hi: Boolean) {
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (m.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
                 )
-                is ReplySegment.Page -> OpeningBook(pageContent(segment), complete = segment.complete, animate = m.live, hi = hi)
+                is ReplySegment.Page -> VerseLeaf(verseContent(segment), hi)
             }
         }
     }

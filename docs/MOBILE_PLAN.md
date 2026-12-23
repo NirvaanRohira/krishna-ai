@@ -102,12 +102,11 @@ the email is opened on. This works the same way on iPhone later (Sign in with Ap
 - **Consent screen** if needed: 18+, terms and privacy (with links), AI disclosure, optional
   updates. Nothing pre-ticked; posts to `/api/onboarding/complete`, the website's rules.
 - **Four tabs:**
-  - **Talk:** the conversation. The empty screen says what to expect: Kanha listens first and may
-    ask a question, then opens the Gita to a page. The page arrives as a **closed book that opens**:
-    while the page streams in, the cover reads "Kanha is opening the book…", then swings open onto
-    the parchment page. "New conversation" in the header.
+  - **Talk:** the conversation: Kanha's words, sometimes the verse behind them as a small leaf that
+    opens on tap, and two things you might say next. Same as the website (`docs/REPLY_STYLE.md`).
+    (v0.4 had a book cover that swung open; v0.5 replaced it with the leaf.)
   - **Conversations:** history from `/api/history`; tap one to read it and carry it on.
-  - **Today:** today's verse as a page of the book.
+  - **Today:** today's verse, already open.
   - **You:** email and sign-in method, plan, language (phone / English / हिन्दी), what Kanha
     remembers (with "Forget all of this"), privacy and terms, sign out, and delete the account
     (two steps: an explanation, then typing `DELETE MY ACCOUNT`; the server checks it too).

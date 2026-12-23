@@ -85,7 +85,7 @@ describe('POST /api/chat', () => {
 
   it('returns 200 with response text and sources', async () => {
     const { POST } = await import('@/app/api/chat/route')
-    const res = await POST(makeRequest({ message: 'I feel paralyzed by duty' }))
+    const res = await POST(makeRequest({ message: 'I feel paralyzed by duty, like Arjuna' }))
     expect(res.status).toBe(200)
     const { response, sources } = await parseStream(res)
     expect(response.length).toBeGreaterThan(0)
@@ -94,14 +94,14 @@ describe('POST /api/chat', () => {
 
   it('calls parallelRetrieve with the user message', async () => {
     const { POST } = await import('@/app/api/chat/route')
-    await parseStream(await POST(makeRequest({ message: 'Who am I really' })))
-    expect(parallelRetrieve).toHaveBeenCalledWith('Who am I really', expect.anything())
+    await parseStream(await POST(makeRequest({ message: 'Who am I really, says the Gita' })))
+    expect(parallelRetrieve).toHaveBeenCalledWith('Who am I really, says the Gita', expect.anything())
   })
 
   it('calls generateTextStream with a prompt containing retrieved verse text', async () => {
     generateTextStream.mockImplementation(async function* () { yield 'response' })
     const { POST } = await import('@/app/api/chat/route')
-    await parseStream(await POST(makeRequest({ message: 'test question' })))
+    await parseStream(await POST(makeRequest({ message: 'test question about a verse' })))
     const promptArg = (generateTextStream.mock.calls[0] as [string])[0]
     expect(promptArg).toContain('karmanye vadhikaraste')
   })
@@ -141,7 +141,7 @@ describe('POST /api/chat', () => {
 
   it('returns sources from parallelRetrieve in the response', async () => {
     const { POST } = await import('@/app/api/chat/route')
-    const { sources } = await parseStream(await POST(makeRequest({ message: 'test' })))
+    const { sources } = await parseStream(await POST(makeRequest({ message: 'test verse' })))
     expect(sources).toHaveLength(2)
     expect((sources as Array<{ verse: number }>)[0].verse).toBe(47)
   })
@@ -158,7 +158,7 @@ describe('POST /api/chat', () => {
       throw new Error('OpenRouter timeout')
     })
     const { POST } = await import('@/app/api/chat/route')
-    const res = await POST(makeRequest({ message: 'test' }))
+    const res = await POST(makeRequest({ message: 'test verse' }))
     expect(res.status).toBe(200) // streaming route always returns 200
     const text = await res.text()
     expect(text).toContain('"t":"e"')

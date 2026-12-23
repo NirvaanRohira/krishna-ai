@@ -1,9 +1,12 @@
-// The "page" a reply can open: one passage, told as a moment in the story, what it teaches,
-// what it means for this person, and one small practice. The model writes it as light XML:
+// What a reply is made of: Kanha's own words, then (sometimes) a small verse leaf, then two
+// things the person might say back. The model writes the last two as light XML:
 //
 //   <page ref="bhagavad_gita chapter 2 verse 47" title="Your right is to the action">
-//   <moment>…</moment><teaching>…</teaching><life>…</life><practice>…</practice>
+//   <teaching>…</teaching><practice>…</practice>
 //   </page>
+//   <next>But what if I fail?|I don't know where to start</next>
+//
+// Replies from before v3, and the daily verse, also carry <moment> and <life>.
 //
 // This module splits a (possibly still-streaming) reply into text and page segments, builds
 // the human label for the reference, and turns everything into plain speech for the voice.
@@ -39,9 +42,23 @@ function trimPartialTag(s: string): string {
   return s.replace(/<\/?[a-z]*[^>]*$/i, '')
 }
 
+const NEXT = /<next>([\s\S]*?)(?:<\/next>|$)/i
+const MAX_NEXT_CHARS = 80
+
+/**
+ * The two things the person might say back. Plain text, capped. Call it once the reply is done:
+ * models sometimes forget the closing tag, so the end of the line closes it too.
+ */
+export function nextReplies(content: string): string[] {
+  const m = content.match(/<next>([^\n]*?)(?:<\/next>|\n|$)/i)
+  if (!m) return []
+  const out = m[1].split('|').map((x) => x.replace(/<[^>]*>?/g, '').replace(/\s+/g, ' ').trim())
+  return [...new Set(out)].filter((x) => x && x.length <= MAX_NEXT_CHARS).slice(0, 2)
+}
+
 export function splitReply(content: string): Segment[] {
   const out: Segment[] = []
-  let rest = content
+  let rest = content.replace(NEXT, '')
   while (rest.length) {
     const open = rest.match(OPEN)
     if (!open || open.index === undefined) {
@@ -125,19 +142,15 @@ export function refInSources(ref: string, sources: { text_source: string; book_c
   })
 }
 
-/** What the voice should say: the page read as natural prose, no tags or numbers. */
+/**
+ * What the voice says, and what the model is shown of its own earlier replies: Kanha's words.
+ * The leaf is there to be read, not read out. (A reply that is only a page still says its teaching.)
+ */
 export function toSpeech(content: string): string {
-  return splitReply(content)
-    .map((seg) => {
-      if (seg.kind === 'text') return seg.text
-      const { page } = seg
-      const book = refLabel(page.ref).book
-      const intro = book === 'From the teachings' ? '' : `From the ${book === 'Bhagavad Gita' ? 'Gita' : 'Bhagavatam'}. `
-      return [intro + (page.title ? `${page.title}.` : ''), page.moment, page.teaching, page.life, page.practice].filter(Boolean).join(' ')
-    })
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  const segs = splitReply(content)
+  const words = segs.flatMap((x) => (x.kind === 'text' ? [x.text] : []))
+  const said = words.length ? words : segs.flatMap((x) => (x.kind === 'page' ? [x.page.teaching] : []))
+  return said.join(' ').replace(/\s+/g, ' ').trim()
 }
 
 /** Plain text for captions, previews and memory. */

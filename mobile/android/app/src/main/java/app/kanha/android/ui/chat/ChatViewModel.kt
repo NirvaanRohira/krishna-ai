@@ -12,8 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/** [live] replies arrived in this sitting (their book opens); others were read back from history. */
-data class ChatMessage(val id: Long, val fromSeeker: Boolean, val text: String, val failed: Boolean = false, val live: Boolean = true)
+data class ChatMessage(val id: Long, val fromSeeker: Boolean, val text: String, val failed: Boolean = false)
 
 /**
  * One conversation. The server keeps the history and the session (only the session id is held
@@ -61,7 +60,7 @@ class ChatViewModel(
             try {
                 val c = api.conversation(id)
                 sessionId = c.id
-                _messages.value = c.messages.map { ChatMessage(nextId++, it.role == "user", it.content, live = false) }
+                _messages.value = c.messages.map { ChatMessage(nextId++, it.role == "user", it.content) }
             } catch (e: KanhaError.Unauthorized) {
                 onSessionEnded()
             } catch (e: KanhaError) {

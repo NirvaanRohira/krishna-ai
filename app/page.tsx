@@ -4,7 +4,7 @@ import { LanguageToggle } from '@/components/LanguageToggle'
 import { MessageBubble } from '@/components/MessageBubble'
 import { getT } from '@/lib/i18n/server'
 
-// The reply format, shown as a labelled example: name the root, open one page, ask one question.
+// What a conversation sounds like, shown as a labelled example.
 const SAMPLE_SOURCES = [{
   text_source: 'bhagavad_gita',
   book_chapter: 3,
@@ -12,27 +12,30 @@ const SAMPLE_SOURCES = [{
   text: 'śreyān svadharmo viguṇaḥ paradharmāt svanuṣṭhitāt\nsvadharme nidhanaṃ śreyaḥ paradharmo bhayāvahaḥ',
 }]
 
-const SAMPLE_REPLY = `So it isn't duty against desire. It's love for your father against the path you feel is yours.
-<page ref="bhagavad_gita chapter 3 verse 35" title="Your own path, even imperfect">
-<moment>On the field of Kurukshetra, Arjuna wanted to lay down his bow and live a life that was not his to live. He thought another path would hurt fewer people.</moment>
-<teaching>Krishna tells him it is better to follow one's own dharma, even imperfectly, than another's dharma done well.</teaching>
-<life>Your father's dream was his path. Honouring him may mean telling him, gently and fully, what yours is, rather than living his half-heartedly.</life>
-<practice>Tonight, write one sentence you would say to him if you weren't afraid of hurting him.</practice>
-</page>
-What would that sentence be?`
+const SAMPLE_EN = {
+  user1: 'I’m torn between my duty and what I want.',
+  kanha1: 'When you hear the word duty, whose voice is it in?',
+  user2: 'My father’s. He built the business for me.',
+  reply: `Then what you’re really carrying is his face, on the day you tell him.
+
+He gave you a shop, friend. You owe him love for that, and the truth. You don’t owe him every morning of your life. Tell him over tea, not over the phone, and let him be upset. A father can survive hearing the truth. It’s the silence that ages him.
+<page ref="bhagavad_gita chapter 3 verse 35" title="Your own path, even imperfectly">
+<teaching>Krishna tells Arjuna that it is better to live your own calling imperfectly than to live someone else’s well.</teaching>
+<practice>Write the first sentence you would say to him. Only the first.</practice>
+</page>`,
+}
 
 const SAMPLE_HI = {
   user1: 'मैं अपने कर्तव्य और अपनी इच्छा के बीच उलझा हूँ।',
-  kanha1: 'दोनों के बीच खिंचे हुए हैं। जब आप सोचते हैं कि आपने वह चुना जो आप चाहते हैं, तो सबसे पहले किसकी निराशा दिखती है?',
+  kanha1: 'जब मन में “कर्तव्य” शब्द आता है, तो आवाज़ किसकी होती है?',
   user2: 'पिताजी की। उन्होंने यह व्यापार मेरे लिए खड़ा किया।',
-  reply: `तो यह कर्तव्य बनाम इच्छा नहीं है। यह पिता के प्रति प्रेम और उस राह के बीच है जिसे आप अपनी मानते हैं।
-<page ref="bhagavad_gita chapter 3 verse 35" title="अपना धर्म, अधूरा ही सही">
-<moment>कुरुक्षेत्र के मैदान में अर्जुन धनुष रखकर वह जीवन जीना चाहता था जो उसका नहीं था। उसे लगा कि दूसरी राह कम लोगों को दुख देगी।</moment>
-<teaching>कृष्ण उससे कहते हैं कि दूसरे का धर्म अच्छी तरह निभाने से अपना धर्म, कमियों के साथ भी, निभाना बेहतर है।</teaching>
-<life>पिताजी का सपना उनकी राह थी। उनका सम्मान करने का मतलब शायद यह है कि आप उन्हें धीरे से, पूरी बात बताएँ कि आपकी राह क्या है, न कि आधे मन से उनकी राह जिएँ।</life>
-<practice>आज रात वह एक वाक्य लिखिए जो आप उनसे कहते, अगर उन्हें दुख पहुँचाने का डर न होता।</practice>
-</page>
-वह वाक्य क्या होगा?`,
+  reply: `तो असल में आप उनका वह चेहरा ढो रहे हैं, जो उस दिन दिखेगा जब आप उन्हें बताएँगे।
+
+उन्होंने आपको दुकान दी है, मित्र। बदले में प्यार बनता है, और सच बनता है। अपनी हर सुबह नहीं। फ़ोन पर नहीं, चाय पर बताइए, और उन्हें नाराज़ होने दीजिए। पिता सच सुनकर सँभल जाते हैं। उन्हें बूढ़ा चुप्पी करती है।
+<page ref="bhagavad_gita chapter 3 verse 35" title="अपनी राह, अधूरी ही सही">
+<teaching>कृष्ण अर्जुन से कहते हैं कि दूसरे की राह अच्छी तरह जीने से बेहतर है अपनी राह जीना, कमियों के साथ भी।</teaching>
+<practice>वह पहला वाक्य लिखिए जो आप उनसे कहेंगे। सिर्फ़ पहला।</practice>
+</page>`,
 }
 
 // The first viewport is the thesis: Krishna's likeness, the promise, and a real-shaped
@@ -40,6 +43,7 @@ const SAMPLE_HI = {
 export default async function Home() {
   const { lang, t } = await getT()
   const hiSample = lang === 'hi'
+  const sample = hiSample ? SAMPLE_HI : SAMPLE_EN
   return (
     <main className="landing-page">
       <div className="landing-theme"><LanguageToggle /><ThemeToggle /></div>
@@ -90,11 +94,11 @@ export default async function Home() {
         <p className="landing-journey-lede">{t('home.journey_lede')}</p>
         <figure className="landing-sample" aria-label={t('home.sample_label')}>
           <figcaption className="landing-sample-label">{t('home.sample_label')}</figcaption>
-          <p className="msg-user">{hiSample ? SAMPLE_HI.user1 : 'I’m torn between my duty and what I want.'}</p>
-          <p className="msg-assistant">{hiSample ? SAMPLE_HI.kanha1 : 'Torn between the two. When you picture choosing what you want, whose disappointment do you see first?'}</p>
-          <p className="msg-user">{hiSample ? SAMPLE_HI.user2 : 'My father’s. He built the business for me.'}</p>
+          <p className="msg-user">{sample.user1}</p>
+          <p className="msg-assistant">{sample.kanha1}</p>
+          <p className="msg-user">{sample.user2}</p>
           <div className="msg-assistant">
-            <MessageBubble role="assistant" content={hiSample ? SAMPLE_HI.reply : SAMPLE_REPLY} sources={SAMPLE_SOURCES} />
+            <MessageBubble role="assistant" content={sample.reply} sources={SAMPLE_SOURCES} />
           </div>
         </figure>
       </section>

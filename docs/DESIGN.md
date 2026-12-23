@@ -6,14 +6,22 @@
 
 Taken from the reference art: night indigo, the iridescent silk of the dhoti, the gold dupatta, pearl light. The interface should feel like sitting under a night sky with someone wise, not like using a SaaS tool.
 
-## The journey (how a conversation should feel)
+## The conversation
 
-A conversation is a small journey of self-understanding, not a Q&A:
-1. **Find the root.** For a personal struggle, Kanha reflects one line back and asks one gentle question (at most two turns) before teaching.
-2. **Open the book.** Kanha names the root in the person's words, then the scripture opens as an old book (`ScriptureBook`): a leather cover (spine bands, gilt corners, the title in gold Devanagari) swings open, one parchment leaf riffles past per chapter before the target (with a soft paper sound when sound is on), and it settles on a spread. **Left page:** running title, Adhyāya and chapter name, the verse in Devanagari (converted from the corpus's IAST by `lib/devanagari.ts`, joined like printed editions) with its romanisation, the teaching's title and essence, the folio. **Right page:** *The moment* (italic, illuminated drop cap), *In your life*, *For today*, written with a quill while it streams. Typeface: IM Fell English (book) over Tiro Devanagari (Sanskrit). The book opens only when scrolled into view; tap skips; reduced motion gets no animation. The verse text appears only when `SHOW_VERSE_TEXT=true` (licensing, see `docs/CORPUS_LICENSES.md`); otherwise the left page shows the reference.
-3. **One question** after the page, nothing else.
+Kanha talks like a wise friend: a few honest words, answer first, ending on a line worth keeping.
+Why, and where it came from: `docs/REPLY_STYLE.md`. On screen, a reply is three things in order:
+1. **Kanha's words,** typeset as plain text. Nothing competes with them.
+2. **Sometimes, the verse behind them** (`VerseLeaf`): one line on a quiet surface (reference in gold,
+   title in the display face, a chevron). Tapping opens it in place: the verse in Devanagari, what it
+   means, one thing for today, share. It never opens by itself, and has no 3D and no sound. The daily
+   verse uses the same leaf. The Sanskrit appears only when `SHOW_VERSE_TEXT=true` (licensing, see
+   `docs/CORPUS_LICENSES.md`).
+3. **Two things you might say next,** on the seeker's side in the shape of the seeker's own bubble.
+   Tapping one sends it.
 
-The model writes the page as `<page ref="…" title="…"><moment/><teaching/><life/><practice/></page>` (`lib/scripture-page.ts`). A reference not among the retrieved passages is shown without chapter and verse. The voice reads the page as prose. Ambient sound is a generative WebAudio score in the style of the old Doordarshan epics (string swells, a soft tanpura, occasional bansuri and sitar phrases, no beat; `lib/ambient/score.ts`, played by `hooks/useAmbient.ts`), off by default, ducked while Kanha speaks.
+The model writes the last two as light XML (`<page ref title><teaching/><practice/></page>`,
+`<next>a|b</next>`; `lib/scripture-page.ts`). A reference that wasn't among the retrieved passages is
+shown without chapter and verse. The voice speaks Kanha's words only. Ambient sound is a generative WebAudio score in the style of the old Doordarshan epics (string swells, a soft tanpura, occasional bansuri and sitar phrases, no beat; `lib/ambient/score.ts`, played by `hooks/useAmbient.ts`), off by default, ducked while Kanha speaks.
 
 ## Rules
 
@@ -25,13 +33,13 @@ The model writes the page as `<page ref="…" title="…"><moment/><teaching/><l
 - **Type:** Tiro Devanagari Hindi (`--font-display`) for the wordmark, headings and verse citations. Mukta (`--font-body`) for everything else. Both cover Devanagari. Display text stays at or below 6rem with tracking no tighter than -0.03em.
 - **Contrast:** `--ink` 16.6:1, `--ink-2` 10.5:1, `--ink-3` 6.7:1 on `--night-1`. Small text never goes below `--ink-3`.
 - **Motion:** one authored moment: content *rises* (opacity + 12px + blur → sharp, `--ease-out`). Streaming shows a single breathing pearl. Everything respects `prefers-reduced-motion`.
-- **Spacing on a 4px grid:** every margin, padding and gap is a multiple of 4px (2px only for nudges inside small controls). The book's pages are the exception: their spacing is typeset to fit the text.
-- **No coloured glows on the chrome:** buttons and cards take neutral, soft shadows; colour and light belong to the moments (the figure's halo, the book's gilt and candle light). Decorative things don't loop: the halo is still. Only live states move (listening, thinking, loading, recording).
+- **Spacing on a 4px grid:** every margin, padding and gap is a multiple of 4px (2px only for nudges inside small controls).
+- **No coloured glows on the chrome:** buttons and cards take neutral, soft shadows; colour and light belong to the moments (the figure's halo). Decorative things don't loop: the halo is still. Only live states move (listening, thinking, loading, recording).
 - **Browser surfaces are themed:** selection, caret, scrollbars, focus rings and checkboxes.
 - **The AI label is part of the design, not fine print:** the disclaimer line sits under the chat header, "AI depiction · not divine" sits on the avatar, and the landing page says it in plain words. Never hide or shrink these below `--ink-3` at 0.72rem.
 - **Icons:** hand-authored SVG at a 1.6 stroke weight. No emoji as icons. The brand mark is a peacock-feather eye (`components/Mark.tsx`).
-- **Proof over claims:** a reply that opens the book carries its citation in the book itself (running head, chapter, verse mark, folio), with Kanha's opening line and closing question written inside it, so a reply is one object. The landing page shows a labelled example conversation.
-- **Share cards carry the label too:** a shared page (1080×1350, drawn on the device in `lib/share-card.ts`) always ends with "A reflection written by AI. Not God, not Krishna." It carries the verse, title, teaching and practice only; the personal "In your life" section never leaves the app.
+- **Proof over claims:** the citation is on the leaf itself. The landing page shows a labelled example conversation.
+- **Share cards carry the label too:** a shared page (1080×1350, drawn on the device in `lib/share-card.ts`) always ends with "A reflection written by AI. Not God, not Krishna." It carries the verse, title, teaching and practice only; nothing the person said is on it.
 
 ## Desktop (1100px and up)
 
@@ -42,9 +50,7 @@ Most people use Kanha on a phone; the wide screen still gets a real layout, not 
   (verified pixel for pixel).
 - **Hero:** two equal columns inside 84rem with 4rem gutters; lede at 1.375rem; a 56px primary
   button; the halo and arch grow with the viewport (up to 36rem / 28rem).
-- **"Not answers" section:** the example conversation on the left (26rem) and the book it leads
-  to on the right, wide enough for the two-page spread (the book's own container query switches
-  to two pages at 600px).
+- **Below the hero:** the promise on the left, the example conversation on the right.
 - **Reading pages** (verse, privacy, terms, history) stay a single readable column; pricing
   becomes three columns from 760px.
 

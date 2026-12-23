@@ -6,6 +6,7 @@ import { TodaysVerse } from '@/components/TodaysVerse'
 import { useLang } from '@/components/LangProvider'
 import type { MessageKey } from '@/lib/i18n'
 import type { Source } from '@/lib/sources'
+import { nextReplies } from '@/lib/scripture-page'
 
 interface Message {
   role: 'user' | 'assistant'
@@ -49,6 +50,10 @@ export function ChatWindow({ messages, onSend, loading, onReport }: ChatWindowPr
     const el = listRef.current
     if (el && pinned.current) el.scrollTop = el.scrollHeight
   }, [messages])
+  // Two things they might say next, in their own voice. Tapping one sends it, as if typed.
+  const last = messages[messages.length - 1]
+  const suggestions = !loading && last?.role === 'assistant' ? nextReplies(last.content) : []
+
   // A new message from the seeker always brings the view down.
   useEffect(() => { pinned.current = true }, [sent])
   const onScroll = () => {
@@ -93,6 +98,13 @@ export function ChatWindow({ messages, onSend, loading, onReport }: ChatWindowPr
               </Fragment>
             )
           })}
+          {suggestions.length > 0 && (
+            <ul className="next-replies" aria-label={t('chat.next')}>
+              {suggestions.map((x) => (
+                <li key={x}><button type="button" onClick={() => onSend(x)}>{x}</button></li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       <InputBar onSubmit={onSend} loading={loading} />

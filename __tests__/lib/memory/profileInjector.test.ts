@@ -4,8 +4,8 @@ vi.mock('@/lib/prompts/system_v0', () => ({
   SYSTEM_PROMPT_V0: 'V0_SYSTEM_PROMPT',
 }))
 
-vi.mock('@/lib/prompts/system_v2', () => ({
-  SYSTEM_PROMPT_V2: 'V2_SYSTEM_PROMPT',
+vi.mock('@/lib/prompts/system_v3', () => ({
+  SYSTEM_PROMPT_V3: 'V3_SYSTEM_PROMPT',
 }))
 
 const FAKE_USER_PROFILE = {
@@ -54,24 +54,24 @@ describe('loadAndInjectProfile', () => {
     mod.__clearProfileCache()
   })
 
-  it('uses SYSTEM_PROMPT_V2 (not V0) — V2 has Light/Personal/Deep tiers that handle greetings correctly', async () => {
+  it('uses SYSTEM_PROMPT_V3 (not V0)', async () => {
     const { loadAndInjectProfile } = await import('@/lib/memory/profileInjector')
     const prompt = await loadAndInjectProfile('user-1', makeSupabase(null, null) as never)
-    expect(prompt).toBe('V2_SYSTEM_PROMPT')
+    expect(prompt).toBe('V3_SYSTEM_PROMPT')
     expect(prompt).not.toContain('V0_SYSTEM_PROMPT')
   })
 
   it('returns V2 system prompt when user has no profile data', async () => {
     const { loadAndInjectProfile } = await import('@/lib/memory/profileInjector')
     const prompt = await loadAndInjectProfile('user-1', makeSupabase(null, null) as never)
-    expect(prompt).toBe('V2_SYSTEM_PROMPT')
+    expect(prompt).toBe('V3_SYSTEM_PROMPT')
   })
 
   it('appends the profile block AFTER the static system prompt (shared, cacheable prefix)', async () => {
     const { loadAndInjectProfile } = await import('@/lib/memory/profileInjector')
     const prompt = await loadAndInjectProfile('user-1', makeSupabase() as never)
-    expect(prompt.startsWith('V2_SYSTEM_PROMPT')).toBe(true)
-    expect(prompt.indexOf('About this person')).toBeGreaterThan(prompt.indexOf('V2_SYSTEM_PROMPT'))
+    expect(prompt.startsWith('V3_SYSTEM_PROMPT')).toBe(true)
+    expect(prompt.indexOf('About this person')).toBeGreaterThan(prompt.indexOf('V3_SYSTEM_PROMPT'))
   })
 
   it('includes life_context from user_profiles in the injected block', async () => {
@@ -102,7 +102,7 @@ describe('loadAndInjectProfile', () => {
     const { loadAndInjectProfile } = await import('@/lib/memory/profileInjector')
     const prompt = await loadAndInjectProfile('user-1', makeSupabase(FAKE_USER_PROFILE, null) as never)
     expect(prompt).toContain('career change')
-    expect(prompt).toContain('V2_SYSTEM_PROMPT')
+    expect(prompt).toContain('V3_SYSTEM_PROMPT')
   })
 
   it('injects when only current_life_stage is saved (no life_context, no attachments)', async () => {
@@ -110,7 +110,7 @@ describe('loadAndInjectProfile', () => {
     const spiritualOnlyStage = { primary_attachments: [], current_life_stage: 'vanaprastha', recurring_themes: [] }
     const prompt = await loadAndInjectProfile('user-stage', makeSupabase(null, spiritualOnlyStage) as never)
     expect(prompt).toContain('vanaprastha')
-    expect(prompt).not.toBe('V2_SYSTEM_PROMPT')
+    expect(prompt).not.toBe('V3_SYSTEM_PROMPT')
   })
 
   it('injects when only recurring_themes are saved', async () => {
@@ -118,7 +118,7 @@ describe('loadAndInjectProfile', () => {
     const spiritualOnlyThemes = { primary_attachments: [], current_life_stage: null, recurring_themes: ['grief', 'doubt'] }
     const prompt = await loadAndInjectProfile('user-themes', makeSupabase(null, spiritualOnlyThemes) as never)
     expect(prompt).toContain('grief')
-    expect(prompt).not.toBe('V2_SYSTEM_PROMPT')
+    expect(prompt).not.toBe('V3_SYSTEM_PROMPT')
   })
 
   it('caches the profile per user — a second call within TTL does not re-query the DB', async () => {

@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ScriptureBook } from '@/components/ScriptureBook'
+import { VerseLeaf } from '@/components/VerseLeaf'
 import { DailyVerseToggle } from '@/components/DailyVerseToggle'
 import { InstallButton } from '@/components/InstallButton'
 import type { Source } from '@/lib/sources'
@@ -28,9 +28,10 @@ export default function TodaysVersePage() {
       {v && <p className="verse-page__date">{formatDate(lang, `${v.day}T00:00:00`, { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
       {data && !v && <p>{t('verse.not_yet')}</p>}
       {v && (
-        <ScriptureBook
+        <VerseLeaf
           page={{ ref: `bhagavad_gita chapter ${v.book_chapter} verse ${v.verse}`, title: v.title, moment: v.moment, teaching: v.teaching, life: v.life, practice: v.practice, complete: true }}
           sources={data?.source ? [data.source] : []}
+          defaultOpen
         />
       )}
       {v && (

@@ -1,8 +1,7 @@
 package app.kanha.core
 
 /**
- * A reply as it's shown: plain text, and the scripture page ("the book") when the reply opens
- * one. Kotlin port of lib/scripture-page.ts (splitReply), so the app and the website read
+ * A reply as it's shown: Kanha's words, and sometimes the verse behind them as a small leaf. Kotlin port of lib/scripture-page.ts (splitReply), so the app and the website read
  * replies the same way, including while they are still streaming in.
  */
 sealed interface ReplySegment {
@@ -24,9 +23,20 @@ object ReplyParser {
     private val CLOSE = Regex("</page>", RegexOption.IGNORE_CASE)
     private val PARTIAL_TAG = Regex("</?[a-z]*[^>]*$", RegexOption.IGNORE_CASE)
 
+    private val NEXT = Regex("<next>[\\s\\S]*?(?:</next>|$)", RegexOption.IGNORE_CASE)
+    private val NEXT_DONE = Regex("<next>([^\\n]*?)(?:</next>|\\n|$)", RegexOption.IGNORE_CASE)
+    private const val MAX_NEXT_CHARS = 80
+
+    /** The two things the person might say back. Call it once the reply is done: models sometimes forget the closing tag. */
+    fun nextReplies(content: String): List<String> =
+        NEXT_DONE.find(content)?.groupValues?.get(1).orEmpty().split('|')
+            .map { it.replace(Regex("<[^>]*>?"), "").replace(Regex("\\s+"), " ").trim() }
+            .filter { it.isNotEmpty() && it.length <= MAX_NEXT_CHARS }
+            .distinct().take(2)
+
     fun split(content: String): List<ReplySegment> {
         val out = mutableListOf<ReplySegment>()
-        var rest = content
+        var rest = content.replaceFirst(NEXT, "")
         while (rest.isNotEmpty()) {
             val open = OPEN.find(rest)
             if (open == null) {
@@ -74,9 +84,9 @@ object ReplyParser {
 }
 
 /**
- * What Kanha says aloud: the reply as prose (a page becomes "From the Gita. Title. moment …"),
- * handed out a sentence or a few at a time as the reply streams in. Kotlin port of the website's
- * toSpeech and its sentence queue (app/chat/page.tsx), so both speak the same words.
+ * What Kanha says aloud: its words, a sentence or a few at a time as the reply streams in. The
+ * verse leaf is there to be read, not read out. Kotlin port of the website's toSpeech and its
+ * sentence queue (app/chat/page.tsx), so both speak the same words.
  */
 class SpokenSentences {
     private var spokenUpTo = 0
@@ -101,20 +111,12 @@ class SpokenSentences {
     companion object {
         private val ENDS = listOf(". ", "! ", "? ", "। ", "॥ ")
 
-        fun toSpeech(content: String): String = ReplyParser.split(content).joinToString(" ") { seg ->
-            when (seg) {
-                is ReplySegment.Text -> seg.text
-                is ReplySegment.Page -> {
-                    val label = ReplyParser.refLabel(seg.ref)
-                    val intro = when {
-                        label.startsWith("Bhagavad Gita") -> "From the Gita. "
-                        label.startsWith("Srimad Bhagavatam") -> "From the Bhagavatam. "
-                        else -> ""
-                    }
-                    listOf(intro + (if (seg.title.isNotEmpty()) "${seg.title}." else ""), seg.moment, seg.teaching, seg.life, seg.practice)
-                        .filter { it.isNotBlank() }.joinToString(" ")
-                }
-            }
-        }.replace(Regex("\\s+"), " ").trim()
+        fun toSpeech(content: String): String {
+            val segments = ReplyParser.split(content)
+            val words = segments.filterIsInstance<ReplySegment.Text>().map { it.text }
+            // An old reply that is nothing but a page still says something.
+            val said = words.ifEmpty { segments.filterIsInstance<ReplySegment.Page>().map { it.teaching } }
+            return said.joinToString(" ").replace(Regex("\\s+"), " ").trim()
+        }
     }
 }

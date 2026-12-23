@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MessageBubble } from '@/components/MessageBubble'
 
 describe('MessageBubble', () => {
@@ -48,15 +48,30 @@ describe('MessageBubble', () => {
 describe('MessageBubble sources', () => {
   const sources = [{ text_source: 'bhagavad_gita', book_chapter: 2, verse: 47, text: 'You have a right to action alone.' }]
 
-  it('a reply with a page is one book: the opening line and the question are written inside it', () => {
-    const withPage = 'Act without craving the fruit.\n<page ref="bhagavad_gita chapter 2 verse 47" title="The work, not the fruit"><moment>m</moment><teaching>t</teaching><life>l</life><practice>p</practice></page>\nWhat would you do if the result were not yours to decide?'
-    const { container } = render(<MessageBubble role="assistant" content={withPage} sources={sources} />)
-    // The citation is the book itself (chapter and folio), not a separate list under it.
-    expect(screen.queryByText(/Drawn from/)).toBeNull()
-    expect(screen.getByText('2.47')).toBeTruthy()
-    expect(container.querySelector('.book__lead')?.textContent).toBe('Act without craving the fruit.')
-    expect(container.querySelector('.book__question')?.textContent).toBe('What would you do if the result were not yours to decide?')
-    expect(container.querySelector('.reply-text')).toBeNull()
+  const REPLY = 'Act, and leave the fruit alone.\n<page ref="bhagavad_gita chapter 2 verse 47" title="The work, not the fruit"><teaching>You own the work, not the result.</teaching><practice>Send the form today.</practice></page>\n<next>But what if I fail?|Okay</next>'
+
+  it('shows Kanha\'s words, then the verse as a closed leaf that opens on tap', () => {
+    const { container } = render(<MessageBubble role="assistant" content={REPLY} sources={sources} />)
+    expect(container.querySelector('.reply-text')?.textContent).toBe('Act, and leave the fruit alone.')
+    const head = screen.getByRole('button', { name: /Bhagavad Gita 2\.47.*The work, not the fruit/ })
+    expect(head.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(head)
+    expect(head.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('You own the work, not the result.')).toBeTruthy()
+    // Suggestions belong to the conversation, not inside the reply.
+    expect(container.textContent).not.toMatch(/what if I fail|<next>/)
+  })
+
+  it('hides chapter and verse when the reference was not among the passages retrieved', () => {
+    render(<MessageBubble role="assistant" content={REPLY.replace('verse 47', 'verse 99')} sources={sources} />)
+    expect(screen.queryByText(/2\.99/)).toBeNull()
+    expect(screen.getByText('From the teachings')).toBeTruthy()
+  })
+
+  it('still shows older replies in full: the moment and the "in your life" parts, and the question after', () => {
+    const old = 'Lead.\n<page ref="bhagavad_gita chapter 2 verse 47" title="T"><moment>A chariot.</moment><teaching>t</teaching><life>Your shop.</life><practice>p</practice></page>\nWhat next?'
+    render(<MessageBubble role="assistant" content={old} />)
+    for (const x of ['Lead.', 'A chariot.', 'Your shop.', 'What next?']) expect(screen.getByText(x)).toBeTruthy()
   })
 
   it('a reply without a page of scripture (e.g. a question) shows no citations', () => {

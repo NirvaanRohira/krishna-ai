@@ -24,7 +24,7 @@ describe('interface language', () => {
 
   it('fills placeholders and formats dates per language', () => {
     expect(translator('hi')('chat.plan_until', { plan: 'प्लस', date: 'x' })).toBe('प्लस प्लान, x तक')
-    expect(translator('en')('book.chapter', { n: 3 })).toBe('Adhyāya 3')
+    expect(translator('en')('chat.plan_named', { plan: 'Plus' })).toMatch(/Plus/)
     expect(formatDate('hi', '2026-11-02T00:00:00Z')).toMatch(/नवंबर/)
   })
 

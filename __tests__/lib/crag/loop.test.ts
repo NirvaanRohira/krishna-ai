@@ -85,13 +85,15 @@ describe('runCRAG', () => {
     expect(result.sources.length).toBeGreaterThan(0)
   })
 
-  it('returns hard give-up only when retrieval returns empty sources', async () => {
+  it('with no passages at all it still answers the person, and claims no sources', async () => {
     checkRelevance.mockResolvedValue(false)
     parallelRetrieve.mockResolvedValue([]) // truly no sources
     const { runCRAG } = await import('@/lib/crag/loop')
-    const result = await runCRAG('what is cryptocurrency?', [], {})
-    expect(result.response).toContain('cannot find')
-    expect(generateText).not.toHaveBeenCalled()
+    const result = await runCRAG('my cat died today', [], {})
+    expect(result).toEqual({ response: 'The Gita teaches us...', sources: [] })
+    const prompt = generateText.mock.calls[0][0] as string
+    expect(prompt).toContain('my cat died today')
+    expect(prompt).not.toContain('Passages found')
   })
 
   it('includes conversation history in generation prompt', async () => {
@@ -120,16 +122,16 @@ describe('runCRAG', () => {
     expect(generateText).not.toHaveBeenCalled()
   })
 
-  it('does not call onChunk on hard give-up path', async () => {
+  it('streams that answer too', async () => {
     checkRelevance.mockResolvedValue(false)
     parallelRetrieve.mockResolvedValue([])
     const { runCRAG } = await import('@/lib/crag/loop')
     const chunks: string[] = []
-    const result = await runCRAG('what is cryptocurrency?', [], {
+    const result = await runCRAG('my cat died today', [], {
       onChunk: async (c) => { chunks.push(c) }
     })
-    expect(chunks).toHaveLength(0)
-    expect(result.response).toContain('cannot find')
+    expect(chunks).toEqual(['The ', 'Gita ', 'teaches.'])
+    expect(result.sources).toEqual([])
   })
 
   it('calls onChunk in soft-fallback path when relevance fails but sources exist', async () => {

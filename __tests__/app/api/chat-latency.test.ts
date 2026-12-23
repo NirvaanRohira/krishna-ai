@@ -97,7 +97,7 @@ describe('POST /api/chat — latency optimizations', () => {
     vi.mocked(crag.runCRAG).mockResolvedValue({ response: 'deep answer', sources: [] })
 
     const { POST } = await import('@/app/api/chat/route')
-    const res = await POST(makeRequest({ message: 'I feel lost and cannot find my purpose in life' }))
+    const res = await POST(makeRequest({ message: 'I feel lost like Arjuna and cannot find my purpose' }))
     await drainStream(res)
     expect(getContextVector).not.toHaveBeenCalled()
   })
@@ -166,7 +166,7 @@ describe('POST /api/chat — latency optimizations', () => {
 
   it('does NOT treat a grief message as a greeting', async () => {
     const { POST } = await import('@/app/api/chat/route')
-    const res = await POST(makeRequest({ message: 'I feel empty inside' }))
+    const res = await POST(makeRequest({ message: 'I feel empty inside, which verse helps?' }))
     await drainStream(res)
     expect(classifyComplexity).toHaveBeenCalled()
   })

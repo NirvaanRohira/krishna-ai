@@ -84,6 +84,54 @@ describe('POST /api/chat — complexity routing', () => {
     vi.mocked(l4.getContextVector).mockResolvedValue(null)
   })
 
+  it('everyday talk skips the corpus search and goes straight to the reply', async () => {
+    const { classifyMessage } = await import('@/lib/guardrails/classifier')
+    vi.mocked(classifyMessage).mockResolvedValue('SAFE')
+    const { POST } = await import('@/app/api/chat/route')
+    await parseStream(await POST(makeRequest({ message: 'My brother insulted my wife and I keep replaying it' })))
+    expect(parallelRetrieve).not.toHaveBeenCalled()
+    expect(classifyComplexity).not.toHaveBeenCalled()
+    expect(runCRAG).not.toHaveBeenCalled()
+    expect(generateTextStream).toHaveBeenCalled()
+  })
+
+  it('a real verse reaches the person with its source; an invented one never does, and is not saved', async () => {
+    const { saveExchange } = await import('@/lib/session')
+    const { classifyMessage } = await import('@/lib/guardrails/classifier')
+    vi.mocked(classifyMessage).mockResolvedValue('SAFE')
+    const { POST } = await import('@/app/api/chat/route')
+    const ask = async (ref: string) => {
+      generateTextStream.mockImplementation(async function* () {
+        yield 'He said it once. <pa'; yield `ge ref="${ref}" title="What the mind keeps"><teaching>t</teaching></page>`; yield '<next>But why?|Okay'
+      })
+      return parseStream(await POST(makeRequest({ message: 'My brother insulted my wife' })))
+    }
+    const good = await ask('gita 2.62')
+    expect(good.response).toContain('<page ref="bhagavad_gita chapter 2 verse 62"')
+    expect(good.response).toMatch(/<next>But why\?\|Okay<\/next>$/)
+    expect(good.sources).toMatchObject([{ text_source: 'bhagavad_gita', book_chapter: 2, verse: 62 }])
+    expect(vi.mocked(saveExchange).mock.lastCall?.[3]).toBe(good.response)
+
+    const bad = await ask('gita 19.4')
+    expect(bad.response).not.toMatch(/<page|19/)
+    expect(vi.mocked(saveExchange).mock.lastCall?.[3]).not.toMatch(/<page/)
+  })
+
+  it('someone being hurt at home always gets the helplines, on both paths, and they are saved', async () => {
+    const { saveExchange } = await import('@/lib/session')
+    const { classifyMessage } = await import('@/lib/guardrails/classifier')
+    vi.mocked(classifyMessage).mockResolvedValue('SAFE')
+    for (const path of ['SIMPLE', 'COMPLEX']) {
+      classifyComplexity.mockResolvedValue(path)
+      const { POST } = await import('@/app/api/chat/route')
+      const { response } = await parseStream(await POST(makeRequest({ message: 'My husband hits me. My mother says adjust.' })))
+      expect(response).toMatch(/112[\s\S]*181/)
+      expect(vi.mocked(saveExchange).mock.lastCall?.[3]).toMatch(/112[\s\S]*181/)
+    }
+    const { POST } = await import('@/app/api/chat/route')
+    expect((await parseStream(await POST(makeRequest({ message: 'My husband forgot our anniversary' })))).response).not.toMatch(/181/)
+  })
+
   it('uses fast path (parallelRetrieve + generateText) for SIMPLE queries', async () => {
     classifyComplexity.mockResolvedValue('SIMPLE')
     const { POST } = await import('@/app/api/chat/route')
@@ -97,7 +145,7 @@ describe('POST /api/chat — complexity routing', () => {
   it('uses CRAG loop for COMPLEX queries', async () => {
     classifyComplexity.mockResolvedValue('COMPLEX')
     const { POST } = await import('@/app/api/chat/route')
-    const res = await POST(makeRequest({ message: 'I feel paralyzed by fear of failing my family' }))
+    const res = await POST(makeRequest({ message: 'Arjuna feared failing his family, and so do I' }))
     expect(res.status).toBe(200)
     await parseStream(res)
     expect(runCRAG).toHaveBeenCalled()
@@ -108,7 +156,7 @@ describe('POST /api/chat — complexity routing', () => {
   it('returns CRAG response for COMPLEX query', async () => {
     classifyComplexity.mockResolvedValue('COMPLEX')
     const { POST } = await import('@/app/api/chat/route')
-    const res = await POST(makeRequest({ message: 'why do I feel so lost?' }))
+    const res = await POST(makeRequest({ message: 'why does Arjuna feel so lost?' }))
     const { response } = await parseStream(res)
     expect(response).toBe('CRAG response')
   })
@@ -119,7 +167,7 @@ describe('POST /api/chat — complexity routing', () => {
     const history = [{ role: 'user', content: 'prior question' }]
     const session = await import('@/lib/session')
     vi.mocked(session.resumeSession).mockResolvedValueOnce({ id: 'sess-123', turnCount: 1, history: history as never })
-    await parseStream(await POST(makeRequest({ message: 'follow up', sessionId: 'sess-123' })))
+    await parseStream(await POST(makeRequest({ message: 'and what does the next verse say?', sessionId: 'sess-123' })))
     // First arg is the (possibly enriched) retrieval query; second is the full history
     expect(runCRAG).toHaveBeenCalledWith(expect.any(String), history, expect.anything())
   })
@@ -127,7 +175,7 @@ describe('POST /api/chat — complexity routing', () => {
   it('appends the voice-mode addendum after the system prompt when mode=voice', async () => {
     classifyComplexity.mockResolvedValue('COMPLEX')
     const { POST } = await import('@/app/api/chat/route')
-    await (await POST(makeRequest({ message: 'I feel lost in my career', mode: 'voice' }))).text()
+    await (await POST(makeRequest({ message: 'I feel lost in my career, like Arjuna', mode: 'voice' }))).text()
     const opts = runCRAG.mock.calls[0][2] as { systemPrompt: string }
     expect(opts.systemPrompt).toContain('Voice conversation mode')
     expect(opts.systemPrompt.indexOf('Voice conversation mode')).toBeGreaterThan(0)
@@ -136,7 +184,7 @@ describe('POST /api/chat — complexity routing', () => {
   it('does not add the voice-mode addendum for normal text chat', async () => {
     classifyComplexity.mockResolvedValue('COMPLEX')
     const { POST } = await import('@/app/api/chat/route')
-    await (await POST(makeRequest({ message: 'I feel lost in my career' }))).text()
+    await (await POST(makeRequest({ message: 'I feel lost in my career, like Arjuna' }))).text()
     const opts = runCRAG.mock.calls[0][2] as { systemPrompt: string }
     expect(opts.systemPrompt).not.toContain('Voice conversation mode')
   })
@@ -187,7 +235,7 @@ describe('POST /api/chat — sources sent to the browser', () => {
     const crag = await import('@/lib/crag/loop')
     vi.mocked(crag.runCRAG).mockResolvedValue({ response: 'answer', sources: SRC })
     const { POST } = await import('@/app/api/chat/route')
-    const { sources } = await parseStream(await POST(makeRequest({ message: 'how do I handle failure at work?' })))
+    const { sources } = await parseStream(await POST(makeRequest({ message: 'what does the Gita say about failure at work?' })))
     return sources as Array<Record<string, unknown>>
   }
 

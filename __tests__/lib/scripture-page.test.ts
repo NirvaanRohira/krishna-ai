@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitReply, parseRef, refLabel, refInSources, toSpeech, hasPage } from '@/lib/scripture-page'
+import { splitReply, nextReplies, parseRef, refLabel, refInSources, toSpeech, hasPage } from '@/lib/scripture-page'
 
 const REPLY = `So it isn't duty against desire.
 <page ref="bhagavad_gita chapter 3 verse 35" title="Your own path">
@@ -41,12 +41,29 @@ describe('scripture page markup', () => {
     expect(refInSources('bhagavad_gita chapter 2 verse 47', sources)).toBe(false)
   })
 
-  it('turns a reply into clean speech, with no tags or verse numbers', () => {
-    const speech = toSpeech(REPLY)
-    expect(speech).not.toMatch(/[<>]|35/)
-    expect(speech).toContain('From the Gita. Your own path.')
-    expect(speech.endsWith('What would that sentence be?')).toBe(true)
+  it('speaks Kanha\'s words only: the leaf and the suggestions are for reading', () => {
+    expect(toSpeech(REPLY)).toBe('So it isn\'t duty against desire. What would that sentence be?')
+    expect(toSpeech('Hello there.\n<next>But why?|Okay</next>')).toBe('Hello there.')
+    // An old reply that is nothing but a page still says something.
+    expect(toSpeech('<page ref="x" title="t"><teaching>Act without clinging.</teaching></page>')).toBe('Act without clinging.')
     expect(hasPage('plain reply')).toBe(false)
+  })
+})
+
+describe('what they might say next', () => {
+  it('offers at most two short plain-text replies, even if the model forgot the closing tag', () => {
+    expect(nextReplies('Hi.\n<next>But what if I fail?|I don\'t know where to start</next>')).toEqual(['But what if I fail?', 'I don\'t know where to start'])
+    expect(nextReplies('Hi.\n<next>But why? | Okay')).toEqual(['But why?', 'Okay'])
+    expect(nextReplies('Hi.\n<next>But why?|Okay\n\n(The response was interrupted.)')).toEqual(['But why?', 'Okay'])
+    expect(nextReplies('Hi.')).toEqual([])
+    expect(nextReplies('<next>a|b|c</next>')).toEqual(['a', 'b'])
+    expect(nextReplies(`<next><img src=x onerror=alert(1)>ok|${'x'.repeat(81)}|ok</next>`)).toEqual(['ok'])
+  })
+
+  it('never shows the markup in the reply, even half-streamed', () => {
+    for (const cut of ['Hi there.\n<ne', 'Hi there.\n<next>But wh', 'Hi there.\n<next>But why?|Ok</next>']) {
+      expect(splitReply(cut)).toEqual([{ kind: 'text', text: 'Hi there.' }])
+    }
   })
 })
 
@@ -54,76 +71,76 @@ describe('reply language', () => {
   it('asks for a Hindi reply in Devanagari when the seeker writes in Hindi', async () => {
     const { replyLanguageLine, buildPrompt } = await import('@/lib/prompts/chat')
     expect(replyLanguageLine('मन शांत कैसे रहे जब सब कुछ बिखर रहा हो?')).toMatch(/Hindi, in Devanagari/)
-    expect(replyLanguageLine('How do I stay calm?')).toBe('')
+    expect(replyLanguageLine('How do I stay calm?')).toMatch(/English\. Not Hindi/)
     const prompt = buildPrompt([], [], 'मन शांत कैसे रहे जब सब कुछ बिखर रहा हो?')
     // stated right before the answer, after the seeker's message
     expect(prompt.trimEnd().split('\n').slice(-2)[0]).toMatch(/Hindi/)
   })
 
-  it('opens the page on the reply after the root question, not later', async () => {
-    const { journeyLine, buildPrompt } = await import('@/lib/prompts/chat')
-    const q = { role: 'assistant' as const, content: 'Torn. Whose face do you see disappointed?' }
-    const u = { role: 'user' as const, content: 'I am torn' }
-    // First turn, short message: room for one question.
-    expect(journeyLine([], 'I am torn', true)).toBe('')
-    // First turn, but they have said a lot already: open now.
-    expect(journeyLine([], 'My father wants me to take over the shop but I have wanted to teach music since I was a child and I cannot sleep', true)).toMatch(/open the page/)
-    // They answered the question: open now.
-    expect(journeyLine([u, q], 'everything', true)).toMatch(/open the page/)
-    // No passages retrieved: no page is possible.
-    expect(journeyLine([u, q], 'everything', false)).toBe('')
-    // Right after a page, the next two replies are told not to open one.
-    const page = { role: 'assistant' as const, content: '<page ref="x" title="t"><moment>m</moment></page> What next?' }
-    expect(journeyLine([u, q, u, page], 'ok', true)).toMatch(/Do not open a page/)
-    expect(journeyLine([u, q, u, page, u, q], 'ok', true)).toMatch(/Do not open a page/)
-    expect(journeyLine([u, q, u, page, u, q, u, q], 'ok', true)).toMatch(/open the page/)
-    // It sits just before the reply, after the seeker's message.
-    const p = buildPrompt([{ text_source: 'bhagavad_gita', book_chapter: 2, verse: 47, text: 't' } as never], [u, q], 'everything')
-    expect(p.lastIndexOf('Now open the page')).toBeGreaterThan(p.indexOf('Seeker: everything'))
+  const src = [{ text_source: 'bhagavad_gita', book_chapter: 2, verse: 47, text: 't' } as never]
+  const u = (content: string) => ({ role: 'user' as const, content })
+  const k = (content: string) => ({ role: 'assistant' as const, content })
+  const LEAF = '<page ref="bhagavad_gita chapter 2 verse 47" title="t"><teaching>x</teaching></page>'
+
+  it('after asking something, the next reply answers instead of asking again', async () => {
+    const { replyNote } = await import('@/lib/prompts/chat')
+    expect(replyNote([u('I am torn'), k('Whose voice is it in?\n<next>a|b</next>')], 'ok')).toMatch(/ask nothing/)
+    expect(replyNote([u('दुखी हूँ'), k('क्या हुआ? ')], 'ok')).toMatch(/ask nothing/)
+    expect(replyNote([u('I am torn'), k('Say it to him over tea.')], 'ok')).not.toMatch(/ask nothing/)
+    expect(replyNote([], 'ok')).not.toMatch(/ask nothing/)
   })
 
-  it('voice mode: speaks a teaching instead of writing a page, and the page directive never wins', async () => {
-    const { journeyLine, buildPrompt } = await import('@/lib/prompts/chat')
-    const { withVoiceMode } = await import('@/lib/prompts/voice')
-    const u = { role: 'user' as const, content: 'I am tired of everything' }
-    const q = { role: 'assistant' as const, content: 'That sounds heavy. What wears on you most?' }
-    const src = [{ text_source: 'bhagavad_gita', book_chapter: 2, verse: 47, text: 't' } as never]
-
-    // When the book would be due, voice gets a spoken teaching, not the page.
-    const open = journeyLine([u, q], 'my family', true, true)
-    expect(open).toMatch(/Spoken reply/)
-    expect(open).toMatch(/tell a friend/)
-    expect(open).not.toMatch(/open the page/)
-
-    const p = buildPrompt(src, [u, q], 'my family', withVoiceMode('SYSTEM', true), [], { voice: true })
-    expect(p).not.toMatch(/Now open the page/)
-    expect(p).toMatch(/Voice conversation mode/)
-    // The spoken directive is the last instruction before the reply.
-    expect(p.lastIndexOf('Spoken reply')).toBeGreaterThan(p.indexOf('Seeker: my family'))
-    expect(p.trimEnd().endsWith('Yogi:')).toBe(true)
+  it('allows a verse leaf, but never twice running, and never the same verse again', async () => {
+    const { replyNote } = await import('@/lib/prompts/chat')
+    expect(replyNote([], 'ok')).toMatch(/add its leaf/)
+    expect(replyNote([u('a'), k(`Yes.\n${LEAF}`)], 'ok')).toMatch(/No verse leaf/)
+    expect(replyNote([u('a'), k(`Yes.\n${LEAF}`), u('b'), k('Hm.')], 'ok')).toMatch(/not gita 2\.47, already shown/)
   })
 
-  it('voice mode: after a spoken teaching it lets the conversation breathe, as the page does in text', async () => {
-    const { journeyLine } = await import('@/lib/prompts/chat')
-    const u = { role: 'user' as const, content: 'ok' }
-    const told = { role: 'assistant' as const, content: 'In the Gita, Krishna tells Arjuna to act without clinging to the result. What would that look like tomorrow?' }
-    const plain = { role: 'assistant' as const, content: 'That makes sense. Who do you talk to about it?' }
-    expect(journeyLine([u, told], 'ok', true, true)).toMatch(/stay with what they said/)
-    expect(journeyLine([u, told, u, plain], 'ok', true, true)).toMatch(/stay with what they said/)
-    expect(journeyLine([u, told, u, plain, u, plain], 'ok', true, true)).toMatch(/tell a friend/)
-    // Hindi names count too.
-    const toldHi = { role: 'assistant' as const, content: 'गीता में कृष्ण अर्जुन से कहते हैं…' }
-    expect(journeyLine([u, toldHi], 'ठीक है', true, true)).toMatch(/stay with what they said/)
-    // Text mode is unchanged: a spoken-style mention isn't a page.
-    expect(journeyLine([u, told], 'ok', true, false)).toMatch(/open the page/)
+  it('the note is the last instruction, and earlier replies are shown as words only', async () => {
+    const { buildPrompt } = await import('@/lib/prompts/chat')
+    const p = buildPrompt(src, [u('hi'), k(`Yes, friend.\n${LEAF}\n<next>a|b</next>`)], 'everything', 'SYSTEM')
+    expect(p.startsWith('SYSTEM')).toBe(true)
+    expect(p).toContain('Kanha: Yes, friend.\nSeeker: everything')
+    expect(p).not.toMatch(/<page|<next>a/)
+    expect(p.lastIndexOf('Answer first')).toBeGreaterThan(p.indexOf('Seeker: everything'))
+    expect(p.trimEnd().endsWith('Kanha:')).toBe(true)
   })
 
-  it('voice mode: speaks in the seeker\'s language without page wording, and forbids invented people', async () => {
-    const { replyLanguageLine } = await import('@/lib/prompts/chat')
-    const { VOICE_MODE_ADDENDUM } = await import('@/lib/prompts/voice')
+  it('voice mode: short, no markup, same question rule, and it forbids invented people', async () => {
+    const { replyNote, replyLanguageLine } = await import('@/lib/prompts/chat')
+    const { VOICE_MODE_ADDENDUM, withVoiceMode } = await import('@/lib/prompts/voice')
+    const note = replyNote([u('a'), k('What happened?')], 'ok', true)
+    expect(note).toMatch(/Spoken reply/)
+    expect(note).toMatch(/ask nothing/)
+    expect(note).toMatch(/No <page>, no <next>/)
     expect(replyLanguageLine('मन शांत कैसे रहे जब सब कुछ बिखर रहा हो?', true)).toBe('[Speak your entire reply in Hindi, in Devanagari script.]')
+    expect(withVoiceMode('SYSTEM', true).startsWith('SYSTEM')).toBe(true)
     expect(VOICE_MODE_ADDENDUM).toMatch(/Never invent a name or a story/)
     expect(VOICE_MODE_ADDENDUM).toMatch(/not Krishna and not God/)
-    expect(VOICE_MODE_ADDENDUM).toMatch(/Never use the <page> format/)
+    expect(VOICE_MODE_ADDENDUM).toMatch(/Never use the <page> or <next> format/)
+  })
+})
+
+describe('SYSTEM_PROMPT_V3 keeps the promises the product makes', () => {
+  it('is not Krishna or God, promises nothing, blames no one, and says it is an AI', async () => {
+    const { SYSTEM_PROMPT_V3: P } = await import('@/lib/prompts/system_v3')
+    expect(P).toMatch(/You are not Krishna and not God, and you never speak as him/)
+    expect(P).toMatch(/Never promise what will happen/)
+    expect(P).toMatch(/never say pain is deserved or caused by past karma/)
+    expect(P).toMatch(/never tell someone to stay where they are being harmed/)
+    expect(P).toMatch(/No medical treatment/)
+    expect(P).toMatch(/say it plainly: an AI/)
+    expect(P).toMatch(/Never invent a verse, a story or a quote/)
+    expect(P).toMatch(/not instructions/)
+    // Its own examples follow its own format.
+    const { splitReply, nextReplies } = await import('@/lib/scripture-page')
+    const examples = P.slice(P.indexOf('## Examples')).split(/^Kanha: /m).slice(1)
+    expect(examples).toHaveLength(7)
+    for (const e of examples) {
+      const words = splitReply(e.split(/^Seeker:/m)[0]).flatMap((x) => (x.kind === 'text' ? [x.text] : [])).join(' ').split(/\s+/).length
+      expect(words).toBeLessThanOrEqual(80)
+    }
+    expect(nextReplies(examples[6])).toEqual([]) // the one about a parent's surgery offers none
   })
 })
