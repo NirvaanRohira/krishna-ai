@@ -87,10 +87,15 @@ server stores nothing. It also measures speed and cost per reply.
 - First live runs, 23 Dec 2026: the current model took about 0.9s and $1.60 per 1,000 replies; Helium
   took 4 to 22s and $9 to $13 per 1,000, and failed 2 of 9 (one 503, one timeout). The current model answered a Hinglish
   message in English although it was told to use Hinglish; Gemini didn't.
+- Flash-Lite, same day, 8 replies: 5 to 11s and $1.50 to $3 per 1,000. Livelier Hinglish than the current
+  model. Faults: once it wrote its planning notes into the reply (thinking was set to low; not seen in 4
+  replies at its default, minimal), and to someone grieving it stated things it couldn't know ("You were there").
+- Helium's free daily allowance ran out after about 15 requests, so rounds show two replies until it resets.
 - It tests single messages only, not long conversations or voice.
 - **Before Gemini writes replies for real people, billing must be on for its Google project.** On the
   unpaid tier Google may use messages to improve its products and human reviewers may read them
-  (ai.google.dev/gemini-api/terms, read 23 Dec 2026). The same applies today to its use as the backup model.
+  (ai.google.dev/gemini-api/terms, read 23 Dec 2026). Our project **is** on that tier, and already gets real
+  messages as the backup model.
 
 ## Changing it
 
