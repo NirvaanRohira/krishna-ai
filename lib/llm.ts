@@ -284,7 +284,6 @@ export async function* generateTextStream(prompt: string, opts: LLMOptions & { m
   }
 }
 
-export type Effort = 'none' | 'minimal' | 'low'
 export type OneReply = { text: string; ms: number; tokensIn: number; tokensCached: number; tokensOut: number }
 
 /**
@@ -292,7 +291,7 @@ export type OneReply = { text: string; ms: number; tokensIn: number; tokensCache
  * a silent fallback would credit one model with the other's answer.
  * An error carries `quotaId` when Google names the quota that ran out (the SDK drops that detail).
  */
-export async function askModel(provider: string, model: string, prompt: string, timeoutMs = 30_000, effort: Effort = 'low', maxTokens = MAX_OUTPUT_TOKENS): Promise<OneReply> {
+export async function askModel(provider: string, model: string, prompt: string, timeoutMs = 30_000, body: Record<string, unknown> = {}): Promise<OneReply> {
   const cfg = PROVIDERS[provider]
   if (!cfg) throw new Error(`Unknown provider ${provider}`)
   const started = Date.now()
@@ -306,9 +305,9 @@ export async function askModel(provider: string, model: string, prompt: string, 
     client.chat.completions.create({
       model,
       messages: [{ role: 'user', content: prompt }],
-      max_tokens: maxTokens,
-      reasoning_effort: effort,
+      max_tokens: MAX_OUTPUT_TOKENS,
       ...extra(cfg, model),
+      ...body,
     } as OpenAI.ChatCompletionCreateParamsNonStreaming, { maxRetries: 0 }),
     timeoutMs,
   ).catch((err) => { throw quotaId ? Object.assign(err, { quotaId }) : err })

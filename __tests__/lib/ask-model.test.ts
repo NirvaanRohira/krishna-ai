@@ -17,7 +17,7 @@ describe('askModel', () => {
   it('sends the thinking level asked for and counts thinking as output', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'x')
     answer(200, { choices: [{ message: { content: 'Hello.' } }], usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 30 } })
-    expect(await askModel('gemini', 'some-model', 'hi', 5_000, 'minimal')).toMatchObject({ text: 'Hello.', tokensIn: 10, tokensOut: 20 })
+    expect(await askModel('gemini', 'some-model', 'hi', 5_000, { reasoning_effort: 'minimal' })).toMatchObject({ text: 'Hello.', tokensIn: 10, tokensOut: 20 })
     const [, init] = vi.mocked(fetch).mock.calls[0]
     expect(JSON.parse(String(init?.body))).toMatchObject({ reasoning_effort: 'minimal' })
   })

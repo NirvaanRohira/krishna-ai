@@ -115,14 +115,14 @@ function Trial({ trialKey }: { trialKey: string }) {
   return (
     <main className="legal-page trial">
       <h1>Which Kanha is better?</h1>
-      <p>Five AI models answer the same message. Pick the reply you would rather get. Their names stay hidden until you have judged {ROUNDS}. All are AI, not Krishna.</p>
-      <p>Use made-up messages. Please don’t type anything private, yours or anyone else’s: Google and NVIDIA may read what is sent to them on their free plans.</p>
+      <p>Six AI models answer the same message. Pick the reply you would rather get. Their names stay hidden until you have judged {ROUNDS}. All are AI, not Krishna.</p>
+      <p>Use made-up messages. Please don’t type anything private, yours or anyone else’s: Google and NVIDIA may read what is sent to them on their free plans, and DeepSeek is a company in China.</p>
 
       <form onSubmit={(e) => { e.preventDefault(); void ask(text) }} className="trial__form">
         <label htmlFor="trial-message">Your message</label>
         <textarea id="trial-message" rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
         <div className="trial__row">
-          <button type="submit" className="btn-primary" disabled={busy || !text.trim()}>{busy ? 'They are writing…' : 'Ask all five'}</button>
+          <button type="submit" className="btn-primary" disabled={busy || !text.trim()}>{busy ? 'They are writing…' : 'Ask all six'}</button>
           <button type="button" className="btn-ghost" disabled={busy} onClick={() => ask(EXAMPLES[rounds.length % EXAMPLES.length])}>Use an example</button>
         </div>
       </form>

@@ -88,13 +88,14 @@ Self-harm is caught earlier by the guardrail and gets a fixed reply with helplin
 
 ## Choosing the model: the blind trial
 
-`/trial#<key>` shows five replies to the same message: the current model, Qwen 3.8 27B, GLM-5.3-Flash,
-Gemma 4 31B and Gemini 3.5 Flash-Lite, in random order with the names hidden until six are judged. All get the real prompt, `ReplyGate`, the
+`/trial#<key>` shows up to six replies to the same message: the current model, Qwen 3.8 27B, DeepSeek V4.1
+Flash and V4 Pro, Qwen 4 35B and Gemini 3.5 Flash-Lite, in random order with the names hidden until six are judged. All get the real prompt, `ReplyGate`, the
 fixed safety replies and the helplines, so only the writing differs. Picks stay in the browser; the
 server stores nothing. It also measures speed and cost per reply.
 
 - The contestants are in `lib/trial.ts`. Models are pinned by name, never by a "latest" alias, which can
-  change in the middle of a comparison. Helium was dropped on 23 Dec: too slow and costly for chat.
+  change in the middle of a comparison. Dropped on 23 Dec: Helium (slow, costly), GLM-5.3-Flash on NVIDIA's
+  free service (never answered within 30s), Gemma 4 31B on the Gemini API (2 of 7 answers, 20s+).
 - A busy model (rate limit, overload) is asked again for up to 48 seconds; only the successful try is timed.
   If one still fails, the others are shown and the failure is counted in the result.
 - First live runs, 23 Dec 2026: the current model took about 0.9s and $1.60 per 1,000 replies; Helium

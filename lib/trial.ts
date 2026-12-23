@@ -1,5 +1,5 @@
 import { randomInt, timingSafeEqual } from 'node:crypto'
-import { askModel, errorCode, type Effort, type LLMErrorCode } from '@/lib/llm'
+import { askModel, errorCode, type LLMErrorCode } from '@/lib/llm'
 import { buildPrompt } from '@/lib/prompts/chat'
 import { harmHelpline, momentOf } from '@/lib/prompts/moments'
 import { ReplyGate } from '@/lib/reply-gate'
@@ -10,18 +10,21 @@ import { log } from '@/lib/log'
 // Open only with a private link, and only until TRIAL_ENDS. Nothing typed or answered is stored.
 
 /**
- * US dollars per million tokens, list prices on 23 Dec 2026 (each provider's page; for the open
- * models not run by Groq, openrouter.ai/models, because the test key itself is free).
- * Effort is how long each may think before writing. GLM can't switch it off, so it gets more room.
+ * US dollars per million tokens, list prices on 23 Dec 2026 from each provider's page (Qwen 4:
+ * openrouter.ai/models, because NVIDIA's test service is free). DeepSeek doubles at its peak hours.
+ * `body` turns thinking off or down; every provider spells that differently.
+ * Tried and dropped the same day: GLM-5.3-Flash on NVIDIA (no answer in 30s, 7 times of 7),
+ * Gemma 4 31B on the Gemini API (2 answers of 7, over 20s each), Gemini Helium (too slow and costly).
  */
 export const CONTESTANTS = {
-  current: { provider: 'groq', model: 'openai/gpt-oss-120b', effort: 'low', name: 'Current (gpt-oss-120b)', usd: { in: 0.33, cached: 0.17, out: 0.71 } },
-  qwen: { provider: 'groq', model: 'qwen/qwen3.8-27b', effort: 'none', name: 'Qwen 3.8 27B (on Groq)', usd: { in: 0.8, cached: 0.8, out: 4 } },
-  glm: { provider: 'nvidia', model: 'z-ai/glm-5.3-flash', effort: 'low', maxTokens: 4000, name: 'GLM-5.3-Flash', usd: { in: 0.075, cached: 0.015, out: 0.25 } },
-  gemma: { provider: 'gemini', model: 'gemma-4-31b-it', effort: 'minimal', maxTokens: 4000, name: 'Gemma 4 31B', usd: { in: 0.2, cached: 0.2, out: 0.4 } },
-  lite: { provider: 'gemini', model: 'gemini-3.5-flash-lite', effort: 'minimal', name: 'Gemini (3.5 Flash-Lite)', usd: { in: 0.3, cached: 0.03, out: 2.5 } },
+  current: { provider: 'groq', model: 'openai/gpt-oss-120b', body: { reasoning_effort: 'low' }, name: 'Current (gpt-oss-120b)', usd: { in: 0.33, cached: 0.17, out: 0.71 } },
+  qwen: { provider: 'groq', model: 'qwen/qwen3.8-27b', body: { reasoning_effort: 'none' }, name: 'Qwen 3.8 27B (on Groq)', usd: { in: 0.8, cached: 0.8, out: 4 } },
+  dsflash: { provider: 'deepseek', model: 'deepseek-flash', body: { thinking: { type: 'disabled' } }, name: 'DeepSeek V4.1 Flash', usd: { in: 0.15, cached: 0.003, out: 0.6 } },
+  dspro: { provider: 'deepseek', model: 'deepseek-v4-pro', body: { thinking: { type: 'disabled' } }, name: 'DeepSeek V4 Pro', usd: { in: 0.66, cached: 0.022, out: 1.98 } },
+  qwen4: { provider: 'nvidia', model: 'qwen/qwen4-35b-a3b', body: { chat_template_kwargs: { enable_thinking: false } }, name: 'Qwen 4 35B (on NVIDIA)', usd: { in: 0.02, cached: 0.02, out: 0.15 } },
+  lite: { provider: 'gemini', model: 'gemini-3.5-flash-lite', body: { reasoning_effort: 'minimal' }, name: 'Gemini (3.5 Flash-Lite)', usd: { in: 0.3, cached: 0.03, out: 2.5 } },
 } as const satisfies Record<string, Contestant>
-type Contestant = { provider: string; model: string; effort: Effort; maxTokens?: number; name: string; usd: { in: number; cached: number; out: number } }
+type Contestant = { provider: string; model: string; body: Record<string, unknown>; name: string; usd: { in: number; cached: number; out: number } }
 export type ContestantId = keyof typeof CONTESTANTS
 
 export type TrialReply = { id: ContestantId; name: string; text: string; ms: number; usd: number; error?: LLMErrorCode }
@@ -47,11 +50,11 @@ function retryIn(err: unknown): number | null {
 }
 
 /** A rate limit or an overloaded server says nothing about the writing, so wait and ask again. */
-async function askPatiently({ provider, model, effort, maxTokens }: Contestant, prompt: string) {
+async function askPatiently({ provider, model, body }: Contestant, prompt: string) {
   const deadline = Date.now() + DEADLINE_MS
   for (;;) {
     try {
-      return await askModel(provider, model, prompt, Math.min(30_000, deadline - Date.now()), effort, maxTokens)
+      return await askModel(provider, model, prompt, Math.min(30_000, deadline - Date.now()), body)
     } catch (err) {
       const wait = retryIn(err)
       if (wait === null || Date.now() + wait + 5_000 > deadline) throw err
