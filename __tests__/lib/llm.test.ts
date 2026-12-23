@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
 
+// What happens when Gemini may be used; the pause is tested in gemini-users.test.ts.
+vi.stubEnv('GEMINI_USER_DATA', 'on')
+
 const mockCreate = vi.fn()
 
 vi.mock('openai', () => {

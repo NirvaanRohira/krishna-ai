@@ -1,4 +1,5 @@
 import OpenAI from 'openai'
+import { geminiForUsers } from '@/lib/gemini-users'
 
 type ProviderConfig = {
   baseURL: string
@@ -66,12 +67,15 @@ const PROVIDERS: Record<string, ProviderConfig> = {
   },
 }
 
-export const ACTIVE_PROVIDER = process.env.LLM_PROVIDER || 'groq'
+/** Whatever the settings name, people's messages reach Gemini only when that is allowed. */
+const allowed = (name: string | undefined) => (name === 'gemini' && !geminiForUsers() ? undefined : name)
+
+export const ACTIVE_PROVIDER = allowed(process.env.LLM_PROVIDER) || 'groq'
 // A second provider, tried when the first rejects a request. Defaults to Gemini whenever a
-// Gemini key exists (it's already required for embeddings). LLM_FALLBACK=none disables it.
+// Gemini key exists and GEMINI_USER_DATA=on. LLM_FALLBACK=none disables it.
 const FALLBACK_PROVIDER = process.env.LLM_FALLBACK === 'none'
   ? undefined
-  : process.env.LLM_FALLBACK || (process.env.GEMINI_API_KEY && ACTIVE_PROVIDER !== 'gemini' ? 'gemini' : undefined)
+  : allowed(process.env.LLM_FALLBACK || (process.env.GEMINI_API_KEY && ACTIVE_PROVIDER !== 'gemini' ? 'gemini' : undefined))
 
 const primary = PROVIDERS[ACTIVE_PROVIDER] ?? PROVIDERS.groq
 const fallbackCfg = FALLBACK_PROVIDER ? PROVIDERS[FALLBACK_PROVIDER] : undefined
@@ -80,10 +84,12 @@ export const GENERATION_MODEL = process.env.LLM_GENERATION_MODEL || primary.gene
 
 // Classify is pinned to Groq by default (a small fast model, regardless of generation provider).
 // Override both provider and model via LLM_CLASSIFY_PROVIDER / LLM_CLASSIFY_MODEL.
-export const CLASSIFY_PROVIDER = process.env.LLM_CLASSIFY_PROVIDER || 'groq'
+export const CLASSIFY_PROVIDER = allowed(process.env.LLM_CLASSIFY_PROVIDER) || 'groq'
 const classifyProviderCfg = PROVIDERS[CLASSIFY_PROVIDER] ?? PROVIDERS.groq
 export const CLASSIFY_MODEL = process.env.LLM_CLASSIFY_MODEL || classifyProviderCfg.classifyModel
 const classifyFallbackCfg = FALLBACK_PROVIDER && FALLBACK_PROVIDER !== CLASSIFY_PROVIDER ? PROVIDERS[FALLBACK_PROVIDER] : undefined
+// Once per server start: names only, so the logs can prove who receives people's messages.
+console.log(`[llm] main=${ACTIVE_PROVIDER} safety=${CLASSIFY_PROVIDER} backup=${FALLBACK_PROVIDER ?? 'none'}`)
 
 // Hard cap on every generated reply (cost DoS guard). A full reply with a scripture page is
 // ~450 tokens; reasoning models spend some of the budget thinking first.

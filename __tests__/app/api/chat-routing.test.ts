@@ -223,6 +223,37 @@ describe('POST /api/chat — complexity routing', () => {
     expect(firstCIdx).toBeGreaterThanOrEqual(0)
     expect(sIdx).toBeLessThan(firstCIdx)  // metadata must arrive before first chunk
   })
+
+  describe('when the model fails', () => {
+    const ask = async (message: string, code: string, first = '') => {
+      const llm = await import('@/lib/llm')
+      vi.spyOn(llm, 'errorCode').mockReturnValue(code as never)
+      classifyComplexity.mockResolvedValue('SIMPLE')
+      generateTextStream.mockImplementation(async function* () { if (first) yield first; throw new Error('429') })
+      const { POST } = await import('@/app/api/chat/route')
+      const text = await (await POST(makeRequest({ message }))).text()
+      return { text, ...(await parseStream(new Response(text))) }
+    }
+
+    it('someone being hurt at home still gets 112 and 181, never only an error', async () => {
+      const { text, response } = await ask('My husband hits me sometimes', 'ai_quota')
+      expect(response).toMatch(/not your karma[\s\S]*112[\s\S]*181/)
+      expect(text).not.toContain('"t":"e"')
+      expect(text).toContain('[DONE]')
+      const { saveExchange } = await import('@/lib/session')
+      expect(vi.mocked(saveExchange).mock.calls.at(-1)?.[3]).toBe(response)
+    })
+
+    it('adds the helplines when the reply stops halfway', async () => {
+      const { response } = await ask('My husband hits me sometimes', 'ai_unavailable', 'This is not your fault. ')
+      expect(response).toMatch(/^This is not your fault\.[\s\S]*112[\s\S]*181/)
+    })
+
+    it('tells everyone else to try again in a minute when the model is busy', async () => {
+      expect((await ask('I failed my exam', 'ai_quota')).text).toContain('Please try again in a minute.')
+      expect((await ask('I failed my exam', 'internal')).text).toContain('Something went wrong.')
+    })
+  })
 })
 
 describe('POST /api/chat — sources sent to the browser', () => {

@@ -123,11 +123,12 @@ export async function POST(req: Request) {
   // Spend metering: estimated tokens for this turn, recorded once the reply is done.
   let usagePromptChars = 0
   let usageResponse = ''
+  let said = ''
+  const say = async (v: string) => { if (v) { said += v; await writer.write(sseChunk({ t: 'c', v })) } }
 
   ;(async () => {
     try {
       const t0 = Date.now()
-      const say = async (v: string) => { if (v) await writer.write(sseChunk({ t: 'c', v })) }
 
       // ── Greeting fast path: skip all LLM pre-processing ──────────
       if (isGreetingMessage(message)) {
@@ -266,7 +267,20 @@ export async function POST(req: Request) {
       // "something went wrong" diagnosable; the full error stays in the server logs.
       const code = errorCode(err)
       log.error('chat', 'stream failed', { sessionId, userId: user.id, code }, err)
-      await writer.write(sseChunk({ t: 'e', msg: uiLang === 'hi' ? 'कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।' : 'Something went wrong. Please try again.', code }))
+      const hi = uiLang === 'hi'
+      if (momentOf(message) === 'harm') {
+        // Someone being hurt at home must never be met with only an error: the helplines need no model.
+        const lang = hi || detectLanguage(message) === 'hi' ? 'hi' : 'en'
+        await say(said ? `\n\n${harmHelpline(lang)}` : getGuardrailResponse('CRISIS', lang, true)!)
+        await saveExchange(supabase, sessionId, message, said, [], false).catch((e) => log.error('chat', 'save failed', { sessionId }, e))
+        await writer.write(sseChunk('[DONE]'))
+        return
+      }
+      const busy = code === 'ai_quota' || code === 'ai_timeout' || code === 'ai_unavailable'
+      const msg = busy
+        ? (hi ? 'कान्हा अभी जवाब नहीं दे पा रहे। कृपया एक मिनट बाद फिर से कोशिश करें।' : 'Kanha can’t answer just now. Please try again in a minute.')
+        : (hi ? 'कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।' : 'Something went wrong. Please try again.')
+      await writer.write(sseChunk({ t: 'e', msg, code }))
     } finally {
       // After [DONE] has been sent, so it never delays the reply.
       if (usagePromptChars > 0) {

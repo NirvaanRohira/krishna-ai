@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+// What happens when Gemini may be used; the pause is tested in gemini-users.test.ts.
+vi.stubEnv('GEMINI_USER_DATA', 'on')
+
 vi.mock('@/lib/supabase-server', () => ({ createServerSupabaseClient: vi.fn() }))
 vi.mock('@/lib/transcribe', () => ({ transcribeAudio: vi.fn() }))
 

@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+// What happens when Gemini may be used; the pause is tested in gemini-users.test.ts.
+vi.stubEnv('GEMINI_USER_DATA', 'on')
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 vi.mock('@/lib/retrieval/dense', () => ({ denseRetrieve: vi.fn() }))

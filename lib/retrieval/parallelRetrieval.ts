@@ -1,6 +1,7 @@
 import { denseRetrieve } from '@/lib/retrieval/dense'
 import { sparseRetrieve } from '@/lib/retrieval/sparse'
 import { rrfMerge, type RRFResult } from '@/lib/retrieval/rrfMerge'
+import { geminiForUsers } from '@/lib/gemini-users'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export async function parallelRetrieve(
@@ -12,7 +13,8 @@ export async function parallelRetrieve(
   // sparse (DB-only) results — and vice versa. A failed leg contributes an empty array,
   // which rrfMerge handles fine.
   const [denseResult, sparseResult] = await Promise.allSettled([
-    denseRetrieve(query, options),
+    // Searching by meaning sends the question to Gemini; the word search stays in our database.
+    geminiForUsers() ? denseRetrieve(query, options) : [],
     sparseRetrieve(query, options),
   ])
 

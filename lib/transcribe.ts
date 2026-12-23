@@ -1,5 +1,6 @@
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { fetchWithTimeout } from '@/lib/retry'
+import { GeminiPausedError, geminiForUsers } from '@/lib/gemini-users'
 
 // Speech-to-text must never hang the microphone: a stalled provider gives up after this.
 const STT_TIMEOUT_MS = 20_000
@@ -11,6 +12,7 @@ const model = genAI.getGenerativeModel(
 )
 
 export async function transcribeAudio(audio: Blob): Promise<string> {
+  if (!geminiForUsers()) throw new GeminiPausedError()
   const base64 = Buffer.from(await audio.arrayBuffer()).toString('base64')
   const result = await model.generateContent([
     { inlineData: { mimeType: audio.type || 'audio/webm', data: base64 } },

@@ -3,6 +3,7 @@ import { createServerSupabaseClient } from '@/lib/supabase-server'
 import { transcribeAudioGroq, transcribeAudio } from '@/lib/transcribe'
 import { checkRateLimit, rateLimitKey } from '@/lib/rateLimit'
 import { consumeBurst } from '@/lib/quota'
+import { geminiForUsers } from '@/lib/gemini-users'
 
 // ~2 minutes of compressed speech. Audio is never stored; it is forwarded to STT only.
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024
@@ -46,6 +47,10 @@ export async function POST(req: Request) {
     const text = await transcribeAudioGroq(audio)
     return NextResponse.json({ text })
   } catch (groqErr) {
+    if (!geminiForUsers()) {
+      console.error('[transcribe] Groq STT failed, no backup:', groqErr instanceof Error ? groqErr.message : groqErr)
+      return NextResponse.json({ error: 'Transcription failed' }, { status: 500 })
+    }
     console.warn('[transcribe] Groq STT failed, falling back to Gemini:', groqErr instanceof Error ? groqErr.message : groqErr)
     try {
       const text = await transcribeAudio(audio)

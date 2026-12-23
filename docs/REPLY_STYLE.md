@@ -94,8 +94,8 @@ server stores nothing. It also measures speed and cost per reply.
 - It tests single messages only, not long conversations or voice.
 - **Before Gemini writes replies for real people, billing must be on for its Google project.** On the
   unpaid tier Google may use messages to improve its products and human reviewers may read them
-  (ai.google.dev/gemini-api/terms, read 23 Dec 2026). Our project **is** on that tier, and already gets real
-  messages as the backup model.
+  (ai.google.dev/gemini-api/terms, read 23 Dec 2026). Our project **is** on that tier,
+  so Gemini is paused for real people (`GEMINI_USER_DATA`, `docs/RUNBOOK.md`); only this trial uses it.
 
 ## Changing it
 
