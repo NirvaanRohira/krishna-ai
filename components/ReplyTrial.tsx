@@ -112,6 +112,7 @@ function Trial({ trialKey }: { trialKey: string }) {
 
       <div aria-live="polite">
         {asked && <MessageBubble role="user" content={asked} />}
+        {busy && <p>This can take up to a minute when a model is busy.</p>}
         {note && <p className="trial__note">{note}</p>}
       </div>
 

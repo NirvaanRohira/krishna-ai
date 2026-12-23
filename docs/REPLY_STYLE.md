@@ -82,6 +82,10 @@ server stores nothing. It also measures speed and cost per reply.
 
 - The contestants are in `lib/trial.ts`. Gemini is pinned to `gemini-helium`, not `gemini-flash-latest`,
   because Google can change what a "latest" name points to in the middle of a comparison.
+- A busy model (rate limit, overload) is asked again for up to 48 seconds; only the successful try is timed.
+- First live runs, 23 Dec 2026: the current model took about 0.9s and $1.60 per 1,000 replies; Gemini
+  took 4 to 19s and $9 to $13 per 1,000, and once returned 503. The current model answered a Hinglish
+  message in English although it was told to use Hinglish; Gemini didn't.
 - It tests single messages only, not long conversations or voice.
 - **Before Gemini writes replies for real people, billing must be on for its Google project.** On the
   unpaid tier Google may use messages to improve its products and human reviewers may read them

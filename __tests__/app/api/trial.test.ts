@@ -71,6 +71,28 @@ describe('/api/trial', () => {
     expect(body).not.toContain('secret')
   })
 
+  it('waits and asks again when a model is busy, but not when asking again cannot help', async () => {
+    vi.useFakeTimers()
+    try {
+      const busy = Object.assign(new Error('busy'), { status: 429, headers: new Headers({ 'retry-after': '14' }) })
+      let failures = 0
+      askModel.mockImplementation(async (p: string) => { if (p === 'groq' && failures++ < 1) throw busy; return reply('Hi.') })
+      const pending = post({ message: 'hello there' })
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect((await (await pending).json()).replies.every((r: { error?: string }) => !r.error)).toBe(true)
+      expect(askModel).toHaveBeenCalledTimes(3)
+
+      askModel.mockClear().mockRejectedValue(Object.assign(new Error('bad key'), { status: 401 }))
+      await post({ message: 'hello there' })
+      expect(askModel).toHaveBeenCalledTimes(2)
+
+      askModel.mockClear().mockRejectedValue(busy)
+      const never = post({ message: 'hello there' })
+      await vi.advanceTimersByTimeAsync(48_000)
+      expect((await (await never).json()).replies.every((r: { error?: string }) => r.error)).toBe(true)
+    } finally { vi.useRealTimers() }
+  })
+
   it('rejects empty and oversized messages, and stops after 40 an hour', async () => {
     for (const message of ['', '   ', 'x'.repeat(1001), 5]) expect((await post({ message })).status).toBe(400)
     for (let i = 0; i < 36; i++) await post({ message: 'hi' })

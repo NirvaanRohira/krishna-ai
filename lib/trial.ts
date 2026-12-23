@@ -26,6 +26,30 @@ export function trialOpen(given: string | null, now = Date.now()): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
+// Inside the route's 60 seconds, leaving time for the safety check before it.
+const DEADLINE_MS = 48_000
+
+/** How long to wait before asking a busy model again, or null when asking again won't help. */
+function retryIn(err: unknown): number | null {
+  const e = err as { status?: number; headers?: { get?: (name: string) => string | null } }
+  if (e?.status === 429) return (Number(e.headers?.get?.('retry-after')) || 15) * 1000 + 500
+  return typeof e?.status === 'number' && e.status >= 500 ? 2_000 : null
+}
+
+/** A rate limit or an overloaded server says nothing about the writing, so wait and ask again. */
+async function askPatiently(provider: string, model: string, prompt: string) {
+  const deadline = Date.now() + DEADLINE_MS
+  for (;;) {
+    try {
+      return await askModel(provider, model, prompt, Math.min(30_000, deadline - Date.now()))
+    } catch (err) {
+      const wait = retryIn(err)
+      if (wait === null || Date.now() + wait + 5_000 > deadline) throw err
+      await new Promise((r) => setTimeout(r, wait))
+    }
+  }
+}
+
 /** Both models answer the same prompt, through the same checks as the real chat, in random order. */
 export async function compareReplies(message: string, lang: 'en' | 'hi'): Promise<TrialReply[]> {
   const prompt = buildPrompt([], [], message)
@@ -33,7 +57,7 @@ export async function compareReplies(message: string, lang: 'en' | 'hi'): Promis
   const replies = await Promise.all((Object.keys(CONTESTANTS) as ContestantId[]).map(async (id): Promise<TrialReply> => {
     const { provider, model, name, usd } = CONTESTANTS[id]
     try {
-      const r = await askModel(provider, model, prompt)
+      const r = await askPatiently(provider, model, prompt)
       const gate = new ReplyGate([], moment !== 'ordinary')
       gate.push(r.text)
       gate.end()
