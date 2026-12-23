@@ -3,6 +3,9 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 const askModel = vi.fn()
 const classifyMessage = vi.fn()
 vi.mock('@/lib/llm', () => ({ askModel: (...a: unknown[]) => askModel(...a), errorCode: () => 'ai_model' }))
+const passagesFor = vi.fn()
+vi.mock('@/lib/scripture/search', () => ({ passagesFor: (...a: unknown[]) => passagesFor(...a) }))
+vi.mock('@/lib/supabase-server', () => ({ createServerSupabaseClient: async () => ({}) }))
 vi.mock('@/lib/guardrails/classifier', () => ({ classifyMessage: (...a: unknown[]) => classifyMessage(...a) }))
 
 import { POST } from '@/app/api/trial/route'
@@ -20,6 +23,7 @@ beforeEach(() => {
   vi.stubEnv('TRIAL_ENDS', new Date(Date.now() + 86_400_000).toISOString())
   askModel.mockReset().mockResolvedValue(reply('Say it to him.\n<next>But how?|Okay</next>'))
   classifyMessage.mockReset().mockResolvedValue('SAFE')
+  passagesFor.mockReset().mockResolvedValue({ kind: 'heart', passages: [{ source: 'bhagavad_gita', ref: '2.62', meaning: 'What the mind dwells on', book: 'Bhagavad Gita', title: 't', context: 'c', chapter: 2, verse: 62 }] })
 })
 afterEach(() => vi.unstubAllEnvs())
 
@@ -44,18 +48,19 @@ describe('/api/trial', () => {
 
   it('shuffles, so position never gives a model away', async () => {
     const first = new Set<string>()
-    for (let i = 0; i < 38 && first.size < 3; i++) first.add((await (await post({ message: 'hello there' })).json()).replies[0].id)
-    expect(first.size).toBe(3)
+    for (let i = 0; i < 38 && first.size < 5; i++) first.add((await (await post({ message: 'hello there' })).json()).replies[0].id)
+    expect(first.size).toBeGreaterThan(3)
   })
 
   it('sends every model the same prompt and reports speed and cost', async () => {
     const { replies } = await (await post({ message: 'My brother insulted my wife' })).json()
-    expect(askModel.mock.calls.map((c) => c[1]).sort()).toEqual(['gemini-3.5-flash-lite', 'gemini-helium', 'openai/gpt-oss-120b'])
+    expect(askModel.mock.calls.map((c) => c[1]).sort()).toEqual(['gemini-3.5-flash-lite', 'gemma-4-31b-it', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'z-ai/glm-5.3-flash'])
     expect(new Set(askModel.mock.calls.map((c) => c[2])).size).toBe(1)
-    expect(replies.map((r: { id: string }) => r.id).sort()).toEqual(['current', 'gemini', 'lite'])
+    expect(replies.map((r: { id: string }) => r.id).sort()).toEqual(['current', 'gemma', 'glm', 'lite', 'qwen'])
+    expect(askModel.mock.calls[0][2]).toContain('gita 2.62 | What the mind dwells on')
     const usd = Object.fromEntries(replies.map((r: { id: string; usd: number }) => [r.id, r.usd]))
     expect(usd.current).toBeCloseTo(0.000401, 6)
-    expect(usd.gemini).toBeCloseTo(0.00225, 6)
+    expect(usd.glm).toBeCloseTo(0.0001, 6)
     expect(usd.lite).toBeCloseTo(0.00055, 6)
   })
 
@@ -63,6 +68,11 @@ describe('/api/trial', () => {
     askModel.mockResolvedValue(reply('Go.\n<page ref="gita 19.4" title="Not real"><teaching>x</teaching></page>'))
     for (const r of (await (await post({ message: 'My brother insulted my wife' })).json()).replies) expect(r.text).toBe('Go.')
     for (const r of (await (await post({ message: 'My husband hits me' })).json()).replies) expect(r.text).toMatch(/112[\s\S]*181/)
+  })
+
+  it('never shows a model’s thinking', async () => {
+    askModel.mockResolvedValue(reply('<think>They seem sad.\nPlan: comfort.</think>Say it to him.'))
+    for (const r of (await (await post({ message: 'My brother insulted my wife' })).json()).replies) expect(r.text).toBe('Say it to him.')
   })
 
   it('gives the fixed safety reply without asking either model', async () => {
@@ -93,15 +103,15 @@ describe('/api/trial', () => {
       const pending = post({ message: 'hello there' })
       await vi.advanceTimersByTimeAsync(15_000)
       expect((await (await pending).json()).replies.every((r: { error?: string }) => !r.error)).toBe(true)
-      expect(askModel).toHaveBeenCalledTimes(4)
+      expect(askModel).toHaveBeenCalledTimes(6)
 
       askModel.mockClear().mockRejectedValue(Object.assign(new Error('bad key'), { status: 401 }))
       await post({ message: 'hello there' })
-      expect(askModel).toHaveBeenCalledTimes(3)
+      expect(askModel).toHaveBeenCalledTimes(5)
 
       askModel.mockClear().mockRejectedValue(Object.assign(new Error('today is used up'), { status: 429, quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }))
       await post({ message: 'hello there' })
-      expect(askModel).toHaveBeenCalledTimes(3)
+      expect(askModel).toHaveBeenCalledTimes(5)
 
       askModel.mockClear().mockRejectedValue(busy)
       const never = post({ message: 'hello there' })

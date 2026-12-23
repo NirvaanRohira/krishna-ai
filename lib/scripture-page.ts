@@ -11,6 +11,8 @@
 // This module splits a (possibly still-streaming) reply into text and page segments, builds
 // the human label for the reference, and turns everything into plain speech for the voice.
 
+import { BOOK_TITLES } from '@/lib/scripture-meta'
+
 export type ScripturePage = {
   ref: string
   title: string
@@ -92,9 +94,16 @@ export function hasPage(content: string): boolean {
   return OPEN.test(content)
 }
 
-export type ParsedRef = { text: 'gita' | 'bhagavatam' | 'other'; skandha?: number; chapter?: number; verse?: number }
+/** The books a reference can point at. */
+export type RefBook = 'gita' | 'bhagavatam' | 'yoga' | 'katha' | 'isha' | 'kena' | 'mundaka' | 'prashna' | 'mandukya' | 'taittiriya' | 'aitareya' | 'other'
+export type ParsedRef = { text: RefBook; skandha?: number; chapter?: number; verse?: number; /** Other books: "1.2.20". */ place?: string }
 
-/** "bhagavad_gita chapter 2 verse 47" / "srimad_bhagavatam Skandha 11 Chapter 17 verse 57" / "Gita 2.47" */
+const OTHER_BOOKS: [RegExp, RefBook][] = [
+  [/yoga[\s_-]*sutra/, 'yoga'], [/katha/, 'katha'], [/\bish[ao]/, 'isha'], [/kena/, 'kena'], [/mundaka/, 'mundaka'],
+  [/prashna/, 'prashna'], [/mandukya/, 'mandukya'], [/taittiriya/, 'taittiriya'], [/aitareya/, 'aitareya'],
+]
+
+/** "bhagavad_gita chapter 2 verse 47" / "srimad_bhagavatam 11.17.57" / "Gita 2.47" / "katha_upanishad 1.2.20" */
 export function parseRef(ref: string): ParsedRef {
   const r = ref.toLowerCase()
   const nums = (r.match(/\d+/g) ?? []).map(Number)
@@ -106,7 +115,8 @@ export function parseRef(ref: string): ParsedRef {
     const [chapter, verse] = nums
     return { text: 'gita', chapter, verse }
   }
-  return { text: 'other' }
+  const book = OTHER_BOOKS.find(([re]) => re.test(r))?.[1]
+  return book && nums.length ? { text: book, place: nums.join('.') } : { text: 'other' }
 }
 
 const DEVANAGARI = '०१२३४५६७८९'
@@ -125,6 +135,7 @@ export function refLabel(ref: string): { book: string; place: string; numeral: s
       numeral: toDevanagari(p.skandha),
     }
   }
+  if (p.place) return { book: BOOK_TITLES[p.text].latin, place: p.place, numeral: toDevanagari(Number(p.place.split('.')[0])) }
   return { book: 'From the teachings', place: '', numeral: 'ॐ' }
 }
 
@@ -136,9 +147,10 @@ export function refInSources(ref: string, sources: { text_source: string; book_c
     const v = Number(String(s.verse).split(/[-–]/)[0])
     if (p.text === 'gita') return s.text_source === 'bhagavad_gita' && ch === p.chapter && v === p.verse
     if (p.text === 'bhagavatam') {
-      return s.text_source === 'bhagavatam' && Math.floor(ch / 1000) === p.skandha && ch % 1000 === p.chapter && v === p.verse
+      return s.text_source === 'bhagavatam' && Math.floor(ch / 1000) === p.skandha && ch % 1000 === p.chapter && (p.verse === undefined || v === p.verse)
     }
-    return false
+    // The server only lets a leaf through when its verse was found (lib/reply-gate.ts); the book is enough here.
+    return p.text !== 'other' && s.text_source === (p.text === 'yoga' ? 'yoga_sutras' : `${p.text}_upanishad`)
   })
 }
 

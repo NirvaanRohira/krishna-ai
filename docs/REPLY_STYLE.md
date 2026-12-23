@@ -48,17 +48,30 @@ from and what it says. Tap to open the Sanskrit, the meaning and one thing for t
 only when something hurts or a choice is being made, never twice in a row, and never the same verse
 twice in a conversation.
 
-**Where verses come from.** All 15,313 passages in the corpus are Sanskrit with no translation.
-Searching them with someone's worries returned obscure lines (in real chats the most used were Gita
-3.2 and scattered Bhagavatam verses), and the model then guessed at the meaning. So Kanha now has its
-own set of 55 Gita verses, each with what it says in plain words (`lib/verses/life.ts`), and chooses
-by meaning. The corpus is searched only when someone asks about the texts themselves.
-**Someone who knows the Gita well should read those 55 lines** before launch; they are our wording.
+**Where verses come from: search by meaning.** The corpus (`krishna_corpus`) is 15,313 passages of bare
+Sanskrit, so searching it with someone's worries returned obscure lines. Kanha now searches a
+library of plain meanings in our own words (`data/scripture/*.txt`): 1,352 passages under 178 parent scenes.
+
+- **Covered verse by verse:** the Gita (all 700 verses), the Yoga Sutras and eight Upanishads.
+  **The Bhagavatam** is covered chapter by chapter, plus about 60 well-known verses, not its 14,062 verses one by one.
+- **Parent and child:** a verse is found on its own; the model also gets the scene it belongs to.
+- **Contextual:** each vector mixes the verse's meaning with the meaning inside its scene.
+- **Semantic plus keyword:** `match_scripture()` in Postgres. The embedding model (gte-small) runs inside our
+  Supabase project (`supabase/functions/embed`), so no other company sees the words. If it is down,
+  keywords alone are used; if the search is down, Kanha replies without a verse.
+- gte-small reads only English, so Hindi, Hinglish and short follow-ups are first put into one English
+  sentence by the small safety-check model (`lib/scripture/understand.ts`).
+- Four passages reach the prompt (six for a question about the texts), none for grief, harm or small talk.
+
+Measured on 60 questions (`evals/search.json`): the right verse is first for 39 and in the top five for
+54; keywords alone manage 30 and 45. The questions and right answers are ours, and were used to
+set the keyword weight, so expect somewhat less in real use.
+**Someone who knows these books should read the meanings** before launch; they are our wording.
 
 ## Decided in code, not left to the model
 
 `ReplyGate` (`lib/reply-gate.ts`) checks what the model writes before anyone sees it: a verse shows
-only if it is real (our list, or a passage retrieved for this question) and complete; other tags are
+only if it is one of the passages found for this message, and complete; other tags are
 dropped. If someone cites a verse the Gita doesn't have, `missingGitaVerse()` tells the model so.
 
 `replyNote()` in `lib/prompts/chat.ts` writes the last instruction before each reply:
@@ -75,13 +88,13 @@ Self-harm is caught earlier by the guardrail and gets a fixed reply with helplin
 
 ## Choosing the model: the blind trial
 
-`/trial#<key>` shows three replies to the same message: the current model, Gemini Helium and Gemini 3.5
-Flash-Lite, in random order with the names hidden until six are judged. All get the real prompt, `ReplyGate`, the
+`/trial#<key>` shows five replies to the same message: the current model, Qwen 3.8 27B, GLM-5.3-Flash,
+Gemma 4 31B and Gemini 3.5 Flash-Lite, in random order with the names hidden until six are judged. All get the real prompt, `ReplyGate`, the
 fixed safety replies and the helplines, so only the writing differs. Picks stay in the browser; the
 server stores nothing. It also measures speed and cost per reply.
 
-- The contestants are in `lib/trial.ts`. Gemini is pinned to `gemini-helium`, not `gemini-flash-latest`,
-  because Google can change what a "latest" name points to in the middle of a comparison.
+- The contestants are in `lib/trial.ts`. Models are pinned by name, never by a "latest" alias, which can
+  change in the middle of a comparison. Helium was dropped on 23 Dec: too slow and costly for chat.
 - A busy model (rate limit, overload) is asked again for up to 48 seconds; only the successful try is timed.
   If one still fails, the others are shown and the failure is counted in the result.
 - First live runs, 23 Dec 2026: the current model took about 0.9s and $1.60 per 1,000 replies; Helium
@@ -96,6 +109,14 @@ server stores nothing. It also measures speed and cost per reply.
   unpaid tier Google may use messages to improve its products and human reviewers may read them
   (ai.google.dev/gemini-api/terms, read 23 Dec 2026). Our project **is** on that tier,
   so Gemini is paused for real people (`GEMINI_USER_DATA`, `docs/RUNBOOK.md`); only this trial uses it.
+
+## Which model writes: the router
+
+`lib/router.ts` gives each reply a list of models, best first, by language and kind of message. If one
+is busy or down before it has said anything, the next is asked at once. The idea is Microsoft's
+BEST-Route (github.com/microsoft/best-route-llm, MIT); their code is a research project that trains a router
+and needs a GPU server to run it, so only the idea is used. Groq's free limits are per model, so a second
+model also adds free capacity. Every model listed must run at a host the privacy notice names.
 
 ## Changing it
 

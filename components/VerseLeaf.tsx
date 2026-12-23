@@ -34,9 +34,9 @@ export function VerseLeaf({
   const [sharing, setSharing] = useState<'idle' | 'busy' | 'saved' | 'failed'>('idle')
 
   const p = parseRef(page.ref)
-  const kind: BookKind = verified && (p.text === 'gita' || p.text === 'bhagavatam') ? p.text : 'other'
+  const kind: BookKind = verified ? p.text : 'other'
   const title = BOOK_TITLES[kind]
-  const place = kind === 'gita' && p.verse ? `${p.chapter}.${p.verse}` : kind === 'bhagavatam' && p.verse ? `${p.skandha}.${p.chapter}.${p.verse}` : ''
+  const place = kind === 'other' ? '' : p.place ?? [p.skandha, p.chapter, p.verse].filter((n) => n !== undefined).join('.')
   const where = kind === 'other'
     ? t('book.from_teachings')
     : `${lang === 'hi' ? title.devanagari : title.latin}${place ? ` ${lang === 'hi' ? place.replace(/\d+/g, (d) => toDevanagari(Number(d))) : place}` : ''}`

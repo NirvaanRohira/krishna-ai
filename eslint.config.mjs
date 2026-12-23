@@ -19,6 +19,8 @@ export default defineConfig([
     rules: { 'no-var': 'off' },
   },
   globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'coverage/**', 'scripts/data/**',
+    // runs on Deno, not Node
+    'supabase/functions/**',
     // vendored Hairline kernel (MIT) and its generated bundles
     'lib/hairline/kernel.js', 'public/hairline/**', 'playwright-report/**', 'test-results/**']),
 ])

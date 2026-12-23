@@ -483,3 +483,51 @@ describe('reply reports (20261117000000)', () => {
     expect((await db.query('select * from reply_reports where user_id = $1', [V])).rows).toHaveLength(0)
   })
 })
+
+describe('scripture search (20261223000000)', () => {
+  const vec = (i: number) => `[${Array.from({ length: 384 }, (_, k) => (k === i ? 1 : 0)).join(',')}]`
+  type Hit = { id: string; section_title: string; section_context: string; similarity: number | null }
+  const search = (words: string, v: string | null = null, n = 5) =>
+    asUser(db, A, () => db.query<Hit>('select * from match_scripture($1, $2::vector, $3)', [words, v, n])).then((r) => r.rows)
+
+  beforeAll(async () => {
+    await db.query(`insert into scripture_sections values
+      ('g/2','bhagavad_gita','Bhagavad Gita','2.54-72','A steady mind','What anger does to a mind.'),
+      ('g/3','bhagavad_gita','Bhagavad Gita','3.1-9','Act or withdraw','Arjuna asks whether to act.')`)
+    const rows: [string, string, string, string, number][] = [
+      ['g/2.62', 'g/2', '2.62', 'From wanting comes anger.', 0], ['g/2.63', 'g/2', '2.63', 'From anger comes confusion.', 1],
+      ['g/2.64', 'g/2', '2.64', 'Free of anger one is calm.', 2], ['g/3.5', 'g/3', '3.5', 'No one can stay without doing something.', 3],
+    ]
+    for (const [id, s, ref, m, i] of rows) {
+      await db.query(`insert into scripture_passages (id, section_id, ref, meaning, contextual, embedding) values ($1,$2,$3,$4,$4,$5::vector)`, [id, s, ref, m, vec(i)])
+    }
+  })
+
+  it('finds by keyword without an embedding, with the parent attached', async () => {
+    const hits = await search('why am I so angry? anger')
+    expect(hits[0].id).toMatch(/^g\/2\./)
+    expect(hits[0].section_context).toContain('anger does')
+    expect(hits[0].similarity).toBeNull()
+  })
+  it('finds by meaning even when no word matches', async () => {
+    const hits = await search('zzz', vec(3))
+    expect(hits[0]).toMatchObject({ id: 'g/3.5', similarity: 1 })
+  })
+  it('returns at most two passages from one parent', async () => {
+    const hits = await search('anger', vec(0), 20)
+    expect(hits.filter((h) => h.id.startsWith('g/2.'))).toHaveLength(2)
+  })
+  it('survives empty, odd and huge input, and caps how much it returns', async () => {
+    expect(await search('')).toEqual([])
+    expect(await search(`'); drop table scripture_passages; -- & | ! :*`)).toBeDefined()
+    expect((await search('anger '.repeat(5000), null, 9999)).length).toBeLessThanOrEqual(20)
+  })
+  it('anyone can read it, nobody can change it', async () => {
+    expect((await asUser(db, null, () => db.query('select id from scripture_passages'))).rows).toHaveLength(4)
+    for (const who of [A, null]) {
+      await expect(asUser(db, who, () => db.query(`insert into scripture_sections values ('x','x','x','x','x','x')`))).rejects.toThrow()
+      await expect(asUser(db, who, () => db.query(`update scripture_passages set meaning = 'x'`))).rejects.toThrow()
+      await expect(asUser(db, who, () => db.query('delete from scripture_passages'))).rejects.toThrow()
+    }
+  })
+})

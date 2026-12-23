@@ -4,6 +4,8 @@ import { getGuardrailResponse } from '@/lib/guardrails/responses'
 import { momentOf } from '@/lib/prompts/moments'
 import { detectLanguage } from '@/lib/language'
 import { checkRateLimit } from '@/lib/rateLimit'
+import { passagesFor } from '@/lib/scripture/search'
+import { createServerSupabaseClient } from '@/lib/supabase-server'
 import { compareReplies, trialOpen } from '@/lib/trial'
 
 export const maxDuration = 60
@@ -28,5 +30,6 @@ export async function POST(req: Request) {
   // The real chat doesn't ask a model here either.
   if (fixed !== undefined) return NextResponse.json({ fixed }, noStore)
 
-  return NextResponse.json({ replies: await compareReplies(message, lang) }, noStore)
+  const { passages } = await passagesFor(await createServerSupabaseClient(), message, [])
+  return NextResponse.json({ replies: await compareReplies(message, lang, passages) }, noStore)
 }

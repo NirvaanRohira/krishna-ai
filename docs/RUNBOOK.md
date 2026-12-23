@@ -153,7 +153,8 @@ Keep secrets in the hosting platform's secret store (Vercel env or GCP Secret Ma
 | `SUPABASE_SERVICE_ROLE_KEY` | **yes — highest** | account deletion and cron jobs only |
 | `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `NVIDIA_API_KEY` | yes | LLMs and embeddings |
 | `LLM_PROVIDER`, `LLM_GENERATION_MODEL`, `LLM_FALLBACK`, `OPENROUTER_PROVIDERS` | no | model choice and routing |
-| `GEMINI_USER_DATA` | no | `on` lets people's own words go to the Gemini API: backup replies and safety check, backup transcription, scripture search by meaning. **Unset (paused) since 23 Dec 2026** because the Google project is on the unpaid tier, where Google may use and read what it receives. Set it to `on` in production, then redeploy, only after billing is on for that project. While paused, a busy Groq means "try again in a minute" |
+| `GEMINI_USER_DATA` | no | `on` lets people's own words go to the Gemini API: backup replies and safety check, backup transcription. **Unset (paused) since 23 Dec 2026** because the Google project is on the unpaid tier, where Google may use and read what it receives. Set it to `on` in production, then redeploy, only after billing is on for that project. While paused, a busy Groq means "try again in a minute" |
+| `EMBED_KEY` | yes | lets our server call the `embed` function for scripture search (see 7a). Without it, search is by keyword only |
 | `TRIAL_KEY`, `TRIAL_ENDS` | `TRIAL_KEY` yes | the private model comparison at `/trial#<key>` (`docs/REPLY_STYLE.md`). Closed unless the key has 32+ characters and the end date is in the future. Delete both to switch it off |
 | `GOOGLE_TTS_API_KEY` (and optionally `SARVAM_API_KEY`) | yes | voice (AWS Polly was removed; delete any `AWS_*` variables) |
 | `TTS_PROVIDER`, `TTS_FALLBACK`, `GOOGLE_TTS_VOICE` | no | voice choice |
@@ -171,6 +172,29 @@ Keep secrets in the hosting platform's secret store (Vercel env or GCP Secret Ma
 | `SHOW_VERSE_TEXT` | no | `true` shows verse text under answers; keep unset until `docs/CORPUS_LICENSES.md` is settled |
 | `NEXT_PUBLIC_GRIEVANCE_OFFICER_NAME`, `NEXT_PUBLIC_GRIEVANCE_EMAIL` | no | required on the privacy notice |
 | `KILL_SWITCH` | no | maintenance mode |
+
+---
+
+## 7a. Scripture search
+
+Tables `scripture_sections` and `scripture_passages`, filled from `data/scripture/*.txt`; search is
+`match_scripture()`; the `embed` edge function turns English text into a vector (free, inside our Supabase project).
+
+**Reload after editing the meanings** (or to fill a staging database). Takes a few minutes; one transaction, so nobody sees half a library:
+
+```bash
+EMBED_URL=https://<project>.supabase.co/functions/v1/embed EMBED_KEY=<key> npx tsx scripts/build-scripture.ts > load.sql
+```
+
+```bash
+psql "$DATABASE_URL" -f load.sql
+```
+
+**Change `EMBED_KEY`:** make a random one (`openssl rand -hex 32`), put its SHA-256 in
+`supabase/functions/embed/index.ts` and deploy that function with JWT checking off (it checks the key
+itself), then set `EMBED_KEY` in Vercel and redeploy. Between the two steps search falls back to keywords.
+
+**Is it working?** Server logs show `passages found` with `byMeaning: true`. Only counts are logged, never words.
 
 ---
 

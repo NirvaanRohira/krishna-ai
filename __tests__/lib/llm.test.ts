@@ -220,6 +220,31 @@ describe('lib/llm — resilience after model retirements', () => {
     vi.resetModules()
   })
 
+  it('tries the router’s next model when one is busy, without waiting, and never mid-reply', async () => {
+    vi.resetModules()
+    vi.stubEnv('LLM_PROVIDER', 'groq')
+    vi.stubEnv('LLM_FALLBACK', 'none')
+    const mod = await import('@/lib/llm')
+    const says = (...parts: (string | Error)[]) => (async function* () { for (const p of parts) { if (p instanceof Error) throw p; yield { choices: [{ delta: { content: p } }] } } })()
+    const read = async () => { let out = ''; for await (const c of mod.generateTextStream('hi', { models: ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'] })) out += c; return out }
+    const busy = Object.assign(new Error('429'), { status: 429 })
+
+    mockCreate.mockRejectedValueOnce(busy).mockResolvedValueOnce(says('Hello.'))
+    expect(await read()).toBe('Hello.')
+    expect(mockCreate.mock.calls[0]).toMatchObject([{ model: 'openai/gpt-oss-120b', reasoning_effort: 'low' }, { maxRetries: 0 }])
+    expect(mockCreate.mock.calls[1][0]).toMatchObject({ model: 'qwen/qwen3.8-27b', reasoning_effort: 'none' })
+
+    mockCreate.mockClear().mockResolvedValueOnce(says('Half a', busy))
+    await expect(read()).rejects.toThrow('429')
+    expect(mockCreate).toHaveBeenCalledTimes(1)
+
+    mockCreate.mockClear().mockRejectedValueOnce(Object.assign(new Error('timed out'), { isTimeout: true }))
+    await expect(read()).rejects.toThrow('timed out')
+    expect(mockCreate).toHaveBeenCalledTimes(1)
+    vi.stubEnv('LLM_FALLBACK', 'nvidia')
+    vi.resetModules()
+  })
+
   it('falls back to Gemini automatically when the primary model is retired (404)', async () => {
     vi.resetModules()
     vi.stubEnv('LLM_PROVIDER', 'groq')

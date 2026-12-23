@@ -3,20 +3,17 @@ export const maxDuration = 60
 import { NextResponse, after } from 'next/server'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 import { checkRateLimit, rateLimitKey } from '@/lib/rateLimit'
-import { classifyComplexity } from '@/lib/retrieval/complexityRouter'
 import { classifyMessage } from '@/lib/guardrails/classifier'
 import { getGuardrailResponse } from '@/lib/guardrails/responses'
-import { parallelRetrieve } from '@/lib/retrieval/parallelRetrieval'
-import { runCRAG } from '@/lib/crag/loop'
 import { buildPrompt } from '@/lib/prompts/chat'
 import { harmHelpline, momentOf } from '@/lib/prompts/moments'
-import { asksAboutTexts } from '@/lib/verses/life'
 import { ReplyGate } from '@/lib/reply-gate'
+import { passagesFor } from '@/lib/scripture/search'
+import { modelsFor, type Route } from '@/lib/router'
 import { leafSource } from '@/lib/verses/source'
 import { generateTextStream, errorCode } from '@/lib/llm'
 import { startSession, saveExchange, endSession, resumeSession } from '@/lib/session'
 import { loadAndInjectProfile } from '@/lib/memory/profileInjector'
-import { queryStructuralLookup } from '@/lib/retrieval/structuralLookup'
 import { withVoiceMode } from '@/lib/prompts/voice'
 import { closeStaleSessions } from '@/lib/memory/postSession'
 import { log } from '@/lib/log'
@@ -41,24 +38,6 @@ const encoder = new TextEncoder()
 function sseChunk(data: object | '[DONE]'): Uint8Array {
   const line = data === '[DONE]' ? 'data: [DONE]\n\n' : `data: ${JSON.stringify(data)}\n\n`
   return encoder.encode(line)
-}
-
-const STOP_WORDS = new Set(['the','a','an','is','it','in','on','of','to','and','or','but','for','with','my','i','am','me','do','be','have','that','this','are','was','at','by','as','so','if','not','can','you','we','he','she','they','what','why','how','who','when','where','will','would','could','should','did','has','had','its'])
-
-function extractKeywords(message: string): string[] {
-  return message
-    .toLowerCase()
-    .split(/\W+/)
-    .filter(w => w.length >= 3 && !STOP_WORDS.has(w))
-}
-
-// For short follow-up messages, enrich the retrieval query with recent history
-// so "yeah that didn't work" retrieves the same topic as the previous turn.
-function buildRetrievalQuery(message: string, history: Message[]): string {
-  if (message.length > 60 || history.length === 0) return message
-  const lastUser = history.filter(m => m.role === 'user').slice(-1)[0]?.content ?? ''
-  const lastAssistant = history.filter(m => m.role === 'assistant').slice(-1)[0]?.content?.slice(0, 300) ?? ''
-  return [lastUser, message, lastAssistant].filter(Boolean).join(' ')
 }
 
 const GREETING_RE = /^(hi|hey|hello|how are you|good morning|namaste|hare krishna)/i
@@ -115,7 +94,6 @@ export async function POST(req: Request) {
     after(() => closeStaleSessions(supabase, user.id, sessionId))
   }
   const recentHistory: Message[] = resumed?.history ?? []
-  const turnCount = resumed?.turnCount ?? 0
 
   const stream = new TransformStream<Uint8Array, Uint8Array>()
   const writer = stream.writable.getWriter()
@@ -130,50 +108,38 @@ export async function POST(req: Request) {
     try {
       const t0 = Date.now()
 
-      // ── Greeting fast path: skip all LLM pre-processing ──────────
-      if (isGreetingMessage(message)) {
-        const systemPrompt = withVoiceMode(await loadAndInjectProfile(user.id, supabase), voice)
-        const prompt = buildPrompt([], recentHistory, message, systemPrompt, [], { voice })
+      // What language and kind of message this is decides which model writes (lib/router.ts).
+      const write = async (gate: ReplyGate, prompt: string, route: Route) => {
         usagePromptChars = prompt.length
-        await writer.write(sseChunk({ t: 's', id: sessionId, src: [] }))
-        const gate = new ReplyGate([], voice)
-        for await (const chunk of generateTextStream(prompt)) {
+        for await (const chunk of generateTextStream(prompt, { models: modelsFor(route) })) {
+          if (!usageResponse) console.log(`[timing] first word: ${Date.now() - t0}ms`)
           usageResponse += chunk
           await say(gate.push(chunk))
         }
+      }
+      const msgLang = detectLanguage(message)
+
+      // ── Greeting fast path: nothing to check or look up ──────────
+      if (isGreetingMessage(message)) {
+        const systemPrompt = withVoiceMode(await loadAndInjectProfile(user.id, supabase), voice)
+        await writer.write(sseChunk({ t: 's', id: sessionId, src: [] }))
+        const gate = new ReplyGate([], voice)
+        await write(gate, buildPrompt([], recentHistory, message, systemPrompt, { voice }), { lang: msgLang, kind: 'light' })
         await say(gate.end())
-        const fullResponse = gate.text
-        console.log(`[timing] greeting response: ${Date.now()-t0}ms`)
-        await saveExchange(supabase, sessionId, message, fullResponse, [])
+        await saveExchange(supabase, sessionId, message, gate.text, [])
         await writer.write(sseChunk('[DONE]'))
         return
       }
 
-      // ── All independent pre-retrieval work fires at once ──────────
-      const retrievalQuery = buildRetrievalQuery(message, recentHistory)
-      const keywords = extractKeywords(message)
-      // The corpus is bare Sanskrit: searching it with someone's worries returns noise (and costs a
-      // second). Kanha's own verses are in the prompt; we search only for questions about the texts.
-      const search = asksAboutTexts(message)
-
-      const [
-        category,
-        complexity,
-        profilePrompt,
-        anchors,
-        retrievedSources,
-      ] = await Promise.all([
-        classifyMessage(message).then(r => { console.log(`[timing] guardrail: ${Date.now()-t0}ms`); return r }),
-        (search ? classifyComplexity(message) : Promise.resolve('SIMPLE' as const)).then(r => { console.log(`[timing] complexity: ${Date.now()-t0}ms`); return r }),
-        loadAndInjectProfile(user.id, supabase).then(r => { console.log(`[timing] profile: ${Date.now()-t0}ms`); return r }),
-        (search ? queryStructuralLookup(keywords, { supabaseClient: supabase }) : Promise.resolve([])).then(r => { console.log(`[timing] lookup: ${Date.now()-t0}ms`); return r }),
-        (search ? parallelRetrieve(retrievalQuery, { supabaseClient: supabase }) : Promise.resolve([])).then(r => { console.log(`[timing] retrieve: ${Date.now()-t0}ms`); return r }),
+      // ── Safety check, profile and the search for verses, all at once ──────────
+      const searching = passagesFor(supabase, message, recentHistory)
+      const [category, profilePrompt] = await Promise.all([
+        classifyMessage(message),
+        loadAndInjectProfile(user.id, supabase),
       ])
-      console.log(`[timing] fan-out done: ${Date.now()-t0}ms, complexity=${complexity}`)
       const systemPrompt = withVoiceMode(profilePrompt, voice)
 
       // ── Guardrail gate (checked after parallel fan-out) ────────
-      const msgLang = detectLanguage(message)
       const replyLang: 'en' | 'hi' = msgLang === 'hi' || (uiLang === 'hi' && msgLang !== 'en') ? 'hi' : 'en'
       const fixedResponse = getGuardrailResponse(category, replyLang, momentOf(message) === 'harm')
 
@@ -191,6 +157,10 @@ export async function POST(req: Request) {
         return
       }
 
+      // Waited for only here, so a crisis reply never waits for a search.
+      const { kind, passages } = await searching
+      console.log(`[timing] checks and search: ${Date.now() - t0}ms`)
+
       // Someone being hurt at home always gets the helplines, whatever the model wrote.
       const addHelpline = async (): Promise<string> => {
         if (momentOf(message) !== 'harm') return ''
@@ -198,67 +168,17 @@ export async function POST(req: Request) {
         await say(line)
         return line
       }
-      const plain = voice || momentOf(message) !== 'ordinary'
-      // Finish a reply: helplines if needed, the verse it carries, and one atomic save.
-      const finish = async (gate: ReplyGate, sources: typeof retrievedSources) => {
-        await say(gate.end())
-        const text = gate.text + (await addHelpline())
-        const verse = gate.leaf ? await leafSource(supabase, gate.leaf) : null
-        const all = verse ? [verse, ...sources.filter((s) => s.id !== verse.id)] : sources
-        await writer.write(sseChunk({ t: 's', id: sessionId, src: publicSources(all) }))
-        await saveExchange(supabase, sessionId, message, text, all)
-      }
+      await writer.write(sseChunk({ t: 's', id: sessionId, src: [] }))
+      const gate = new ReplyGate(passages, voice || momentOf(message) !== 'ordinary')
+      await write(gate, buildPrompt(passages, recentHistory, message, systemPrompt, { voice }), { lang: msgLang, kind })
+      await say(gate.end())
 
-      if (turnCount >= 15) {
-        console.log('[persona-drift-check] turn', turnCount, '— injecting drift reminder')
-      }
-
-      if (complexity === 'SIMPLE') {
-        const sources = retrievedSources
-        await writer.write(sseChunk({ t: 's', id: sessionId, src: publicSources(sources) }))
-
-        const prompt = buildPrompt(sources, recentHistory, message, systemPrompt, anchors, { voice })
-        usagePromptChars = prompt.length
-        const gate = new ReplyGate(sources, plain)
-        let firstChunk = true
-        for await (const chunk of generateTextStream(prompt)) {
-          if (firstChunk) { console.log(`[timing] SIMPLE first token: ${Date.now()-t0}ms`); firstChunk = false }
-          usageResponse += chunk
-          await say(gate.push(chunk))
-        }
-        await finish(gate, sources)
-
-      } else {
-        // Emit session ID before CRAG starts so the client can track the session even when
-        // CRAG takes several seconds, with the passages retrieved so far, so the verse
-        // leaf can show its verse while the reply is still being written. CRAG's final
-        // choice of sources replaces these when it finishes.
-        await writer.write(sseChunk({ t: 's', id: sessionId, src: publicSources(retrievedSources ?? []) }))
-        let chunksEmitted = false
-        const gate = new ReplyGate(retrievedSources ?? [], plain)
-        const { response, sources } = await runCRAG(
-          retrievalQuery,
-          recentHistory,
-          {
-            supabaseClient: supabase,
-            systemPrompt,
-            anchors,
-            prefetchedSources: retrievedSources,
-            originalMessage: message,
-            voice,
-            onChunk: async (chunk) => {
-              if (!chunksEmitted) console.log(`[timing] CRAG first token: ${Date.now()-t0}ms`)
-              chunksEmitted = true
-              await say(gate.push(chunk))
-            },
-          }
-        )
-
-        if (!chunksEmitted) await say(gate.push(response))
-        usagePromptChars = buildPrompt(sources, recentHistory, message, systemPrompt, anchors, { voice }).length
-        usageResponse = response
-        await finish(gate, sources)
-      }
+      // Finish: helplines if needed, the verse it carries, and one atomic save. Only the verse shown
+      // is sent and stored, not everything the search turned up.
+      const text = gate.text + (await addHelpline())
+      const sources = gate.leaf ? [await leafSource(supabase, gate.leaf)] : []
+      await writer.write(sseChunk({ t: 's', id: sessionId, src: publicSources(sources) }))
+      await saveExchange(supabase, sessionId, message, text, sources)
 
       await writer.write(sseChunk('[DONE]'))
     } catch (err) {

@@ -2,9 +2,8 @@
 // situations, with what each one says in plain words. The meanings are our own, written against the
 // Sanskrit in the corpus (no translation is copied; docs/CORPUS_LICENSES.md).
 //
-// Why a list and not a search: the corpus is bare Sanskrit, so searching it with someone's worries
-// returned obscure lines, and the model then guessed at what they meant. Here it chooses by meaning.
-// The list sits in the static system prompt, so providers cache it.
+// They are part of the library Kanha searches (data/scripture, lib/scripture/search.ts), which reads
+// their meanings from here.
 //
 // Adding one: check chapter and verse against krishna_corpus, say what the verse says (not what we
 // wish it said), and keep it to one or two sentences. `for` is a hint for choosing, never shown.
@@ -69,20 +68,22 @@ export const LIFE_VERSES: LifeVerse[] = [
   { ref: '18.73', says: 'Arjuna, at last: my confusion is gone. I remember who I am. I stand firm.', for: 'clarity after a hard time' },
 ]
 
-const BY_REF = new Map<string, LifeVerse>(LIFE_VERSES.map((v) => [v.ref, v]))
-export const lifeVerse = (chapter?: number, verse?: number): LifeVerse | undefined => BY_REF.get(`${chapter}.${verse}`)
-
-/** For the static system prompt: one line each. */
-export const LIFE_VERSE_LINES = LIFE_VERSES.map((v) => `gita ${v.ref} | ${v.says} | ${v.for}`).join('\n')
-
 // Verses per chapter in the 700-verse Gita (chapter 13 is counted as 34 or 35).
 const GITA_VERSES = [47, 72, 43, 42, 29, 47, 30, 28, 34, 42, 55, 20, 35, 27, 20, 24, 28, 78]
 
+const NAMED = /\b(?:bhagavad[\s-]?)?(?:gita|geeta)\b[^.?!\n\d]{0,30}(\d{1,3})(?:\s*[.:,]\s*|\s+(?:verse|shlok|shloka|sloka)\s+)?(\d{1,3})?/i
+
+/** The chapter and verse named in "Gita 2.47", "geeta chapter 2 verse 47". */
+export function namedGitaVerse(message: string): { chapter: number; verse?: number } | null {
+  const m = message.slice(0, 2000).match(NAMED)
+  return m ? { chapter: Number(m[1]), verse: m[2] ? Number(m[2]) : undefined } : null
+}
+
 /** "Gita 19.4" in someone's message, when the Gita has no such verse. Models play along; we don't. */
 export function missingGitaVerse(message: string): string | null {
-  const m = message.slice(0, 2000).match(/\b(?:bhagavad[\s-]?)?(?:gita|geeta)\b[^.?!\n\d]{0,30}(\d{1,3})(?:\s*[.:,]\s*|\s+(?:verse|shlok|shloka|sloka)\s+)?(\d{1,3})?/i)
-  if (!m) return null
-  const chapter = Number(m[1]), verse = m[2] ? Number(m[2]) : undefined
+  const named = namedGitaVerse(message)
+  if (!named) return null
+  const { chapter, verse } = named
   if (chapter < 1 || chapter > 18) return `The Gita has 18 chapters; there is no chapter ${chapter}.`
   if (verse !== undefined && (verse < 1 || verse > GITA_VERSES[chapter - 1])) return `Chapter ${chapter} of the Gita has ${GITA_VERSES[chapter - 1]} verses; there is no verse ${verse}.`
   return null

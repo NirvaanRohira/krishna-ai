@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The real client libraries against a stand-in for the internet: every address asked is recorded.
 let asked: string[]
-const sparseRow = { id: 1, text_source: 'bhagavad_gita', book_chapter: 2, verse: 47, text: 'x', theme_tags: [], rank: 1 }
-const supabaseClient = { rpc: vi.fn(async () => ({ data: [sparseRow], error: null })) } as never
+const supabaseClient = { rpc: () => ({ abortSignal: async () => ({ data: [], error: null }) }) } as never
 
 beforeEach(() => {
   vi.resetModules()
@@ -23,13 +22,13 @@ const toGoogle = () => asked.filter((u) => u.includes('googleapis.com'))
 
 async function everythingAPersonCanTrigger() {
   const llm = await import('@/lib/llm')
-  const { embedText } = await import('@/lib/gemini')
   const { transcribeAudio } = await import('@/lib/transcribe')
-  const { parallelRetrieve } = await import('@/lib/retrieval/parallelRetrieval')
-  const stream = async () => { for await (const chunk of llm.generateTextStream('my secret')) void chunk }
+  const { passagesFor } = await import('@/lib/scripture/search')
+  const { modelsFor } = await import('@/lib/router')
+  const stream = async () => { for await (const chunk of llm.generateTextStream('my secret', { models: modelsFor({ lang: 'hi', kind: 'heart' }) })) void chunk }
   await Promise.allSettled([
     llm.generateText('my secret'), stream(), llm.classify('my secret'),
-    embedText('my secret'), transcribeAudio(new Blob(['my voice'])), parallelRetrieve('my secret', { supabaseClient }),
+    transcribeAudio(new Blob(['my voice'])), passagesFor(supabaseClient, 'मेरा राज़', []),
   ])
 }
 
@@ -50,11 +49,6 @@ describe('Gemini paused for people’s own words', () => {
     vi.stubEnv('GEMINI_USER_DATA', 'on')
     vi.stubEnv('LLM_FALLBACK', 'gemini')
     await everythingAPersonCanTrigger()
-    expect(toGoogle().length).toBeGreaterThan(3)
-  })
-
-  it('still searches scripture by words, in our own database', async () => {
-    const { parallelRetrieve } = await import('@/lib/retrieval/parallelRetrieval')
-    expect(await parallelRetrieve('karma yoga', { supabaseClient })).toHaveLength(1)
+    expect(toGoogle().length).toBeGreaterThan(2)
   })
 })

@@ -62,6 +62,13 @@ object ReplyParser {
         return out
     }
 
+    private val OTHER_BOOKS = mapOf(
+        "yoga_sutras" to "Yoga Sutras", "katha_upanishad" to "Katha Upanishad", "isha_upanishad" to "Isha Upanishad",
+        "kena_upanishad" to "Kena Upanishad", "mundaka_upanishad" to "Mundaka Upanishad",
+        "prashna_upanishad" to "Prashna Upanishad", "mandukya_upanishad" to "Mandukya Upanishad",
+        "taittiriya_upanishad" to "Taittiriya Upanishad", "aitareya_upanishad" to "Aitareya Upanishad",
+    )
+
     /** "bhagavad_gita chapter 2 verse 47" → "Bhagavad Gita 2.47"; Bhagavatam → "Srimad Bhagavatam 11.17.57". */
     fun refLabel(ref: String): String {
         val r = ref.lowercase()
@@ -69,7 +76,8 @@ object ReplyParser {
         return when {
             "bhagavatam" in r && nums.isNotEmpty() -> "Srimad Bhagavatam ${nums.joinToString(".")}"
             "gita" in r && nums.isNotEmpty() -> "Bhagavad Gita ${nums.joinToString(".")}"
-            else -> "From the teachings"
+            else -> OTHER_BOOKS.entries.firstOrNull { it.key in r && nums.isNotEmpty() }
+                ?.let { "${it.value} ${nums.joinToString(".")}" } ?: "From the teachings"
         }
     }
 

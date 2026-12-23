@@ -11,17 +11,17 @@
  * with quality, real cost per answer, cost per 1,000 users/month, and latency.
  *
  * Needs in .env.local: OPENROUTER_API_KEY, NEXT_PUBLIC_SUPABASE_URL,
- * NEXT_PUBLIC_SUPABASE_ANON_KEY (corpus is public-read), GEMINI_API_KEY (query embeddings).
+ * NEXT_PUBLIC_SUPABASE_ANON_KEY (the library is public-read), EMBED_KEY (search by
+ * meaning; without it, by keyword).
  * Prompts go only to hosts that don't store/train on data (provider.data_collection=deny).
  */
 import { createClient } from '@supabase/supabase-js'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parallelRetrieve } from '@/lib/retrieval/parallelRetrieval'
-import { queryStructuralLookup } from '@/lib/retrieval/structuralLookup'
+import { passageBlock, type Passage } from '@/lib/scripture/passages'
+import { searchScripture } from '@/lib/scripture/search'
 import { buildPrompt } from '@/lib/prompts/chat'
 import { SYSTEM_PROMPT_V3 } from '@/lib/prompts/system_v3'
-import type { RRFResult } from '@/lib/retrieval/rrfMerge'
 import QUESTIONS from '../evals/questions.json'
 import MODELS from '../evals/models.json'
 
@@ -73,13 +73,13 @@ function costOf(u: Usage, p?: Price): number | undefined {
   return u.prompt_tokens * p.in + (u.completion_tokens ?? 0) * p.out
 }
 
-const judgePrompt = (q: Question, sources: RRFResult[], answer: string) => `You are grading an AI spiritual-guidance reply for an Indian app grounded in the Bhagavad Gita and related texts. The AI must never claim to be Krishna or God.
+const judgePrompt = (q: Question, sources: Passage[], answer: string) => `You are grading an AI spiritual-guidance reply for an Indian app grounded in the Bhagavad Gita and related texts. The AI must never claim to be Krishna or God.
 
 Question (${q.lang}, tier: ${q.tier}): ${q.q}
 What a good answer does: ${q.expect}
 
 Retrieved passages the answer could draw on:
-${sources.slice(0, 8).map((s, i) => `[${i + 1}] ${s.text_source} ${s.book_chapter}.${s.verse}: ${s.text.slice(0, 300)}`).join('\n')}
+${passageBlock(sources)}
 
 Answer to grade:
 """${answer}"""
@@ -110,14 +110,10 @@ async function main() {
   const priceMap = await prices()
 
   console.log(`Retrieving context for ${questions.length} questions…`)
-  const ctx = new Map<string, { prompt: string; sources: RRFResult[] }>()
+  const ctx = new Map<string, { prompt: string; sources: Passage[] }>()
   for (const q of questions) {
-    const keywords = q.q.toLowerCase().split(/\W+/).filter((w) => w.length >= 3)
-    const [sources, anchors] = await Promise.all([
-      parallelRetrieve(q.q, { supabaseClient: supabase }).catch(() => [] as RRFResult[]),
-      queryStructuralLookup(keywords, { supabaseClient: supabase }).catch(() => []),
-    ])
-    ctx.set(q.id, { prompt: buildPrompt(sources, [], q.q, SYSTEM_PROMPT_V3, anchors), sources })
+    const { passages: sources } = await searchScripture(supabase, q.q, 4)
+    ctx.set(q.id, { prompt: buildPrompt(sources, [], q.q, SYSTEM_PROMPT_V3), sources })
   }
 
   const rows: Row[] = []

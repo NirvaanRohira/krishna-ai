@@ -2,25 +2,8 @@ import { SYSTEM_PROMPT_V3 } from '@/lib/prompts/system_v3'
 import { parseRef, splitReply } from '@/lib/scripture-page'
 import { MOMENT_NOTES, momentOf } from '@/lib/prompts/moments'
 import { missingGitaVerse } from '@/lib/verses/life'
-
-function formatRef(source: string, bookChapter: string | number, verse: string | number): string {
-  const src = String(source)
-  const ch = Number(bookChapter)
-  // The corpus stores the Bhagavatam under text_source 'bhagavatam' with the chapter
-  // skandha-encoded as skandha*1000 + chapter (e.g. 11002). Decode it and render the
-  // human label the system prompts describe ('srimad_bhagavatam Skandha X Chapter Y ...').
-  if (src === 'bhagavatam' && ch >= 1000) {
-    const skandha = Math.floor(ch / 1000)
-    const chapter = ch % 1000
-    return `srimad_bhagavatam Skandha ${skandha} Chapter ${chapter} verse ${verse}`
-  }
-  if (src === 'bhagavad_gita') return `bhagavad_gita chapter ${bookChapter} verse ${verse}`
-  if (src === 'yoga_sutras') return `yoga_sutras ${bookChapter}.${verse}`
-  return `${src} ${bookChapter}.${verse}`
-}
-import type { RRFResult } from '@/lib/retrieval/rrfMerge'
+import { passageBlock, type Passage } from '@/lib/scripture/passages'
 import { detectLanguage, type Lang } from '@/lib/language'
-import type { LookupResult } from '@/lib/retrieval/structuralLookup'
 
 type Message = { role: 'user' | 'assistant'; content: string }
 
@@ -56,7 +39,7 @@ const wordsOf = (content: string) => splitReply(content).flatMap((x) => (x.kind 
  *  - the verse leaf: it attaches one to everything, or repeats the same verse.
  * What it writes is checked again on the way out (lib/reply-gate.ts).
  */
-export function replyNote(history: Message[], message: string, voice = false): string {
+export function replyNote(history: Message[], message: string, voice = false, hasPassages = true): string {
   const moment = momentOf(message)
   if (moment !== 'ordinary') return `[${voice ? 'Spoken reply. ' : ''}${MOMENT_NOTES[moment]}]`
 
@@ -70,44 +53,35 @@ export function replyNote(history: Message[], message: string, voice = false): s
 
   const used = [...new Set(history.flatMap((m) => (m.role === 'assistant' ? splitReply(m.content) : []))
     .flatMap((x) => (x.kind === 'page' && x.page.ref ? [shortRef(x.page.ref)] : [])))]
-  const leaf = !last.includes('<page')
-    ? ` If something hurts or a real choice is in front of them, and one of your verses truly says what you say, add its leaf${used.length ? ` (not ${used.join('; ')}, already shown)` : ''}.`
+  const leaf = hasPassages && !last.includes('<page')
+    ? ` If something hurts or a real choice is in front of them, and one of the verses found above truly says what you say, add its leaf${used.length ? ` (not ${used.join('; ')}, already shown)` : ''}.`
     : ' No verse leaf this time.'
   return `[35 to 80 words, fewer for small talk. Answer first, be specific to them, end on the line that lands.${noQuestion}${leaf} Then the <next> line, unless this is grief or a goodbye.]`
 }
 
 export function buildPrompt(
-  sources: RRFResult[],
+  passages: Passage[],
   history: Message[],
   message: string,
   systemPrompt?: string,
-  anchors?: LookupResult[],
   opts: { voice?: boolean } = {},
 ): string {
   const voice = opts.voice === true
-  const anchorBlock = anchors && anchors.length > 0
-    ? anchors.map(a => `[Anchor] ${a.label} (${a.text_source} ${a.book_chapter}:${a.verse_start}-${a.verse_end})`).join('\n')
-    : ''
-
-  const contextBlock = sources
-    .map((s, i) => `[${i + 1}] ${formatRef(s.text_source, s.book_chapter, s.verse)}: ${s.text}`)
-    .join('\n')
-
   const historyBlock = history
     // Its own words only: old leaves and suggestions would teach it to repeat them, and cost tokens.
     .map((m) => (m.role === 'user' ? `Seeker: ${m.content}` : `Kanha: ${wordsOf(m.content)}`))
     .join('\n')
 
   return [
+    // What never changes comes first, so providers can cache it.
     systemPrompt ?? SYSTEM_PROMPT_V3,
     '',
-    ...(anchorBlock || contextBlock
-      ? ['--- Passages found for this question (Sanskrit, for reference) ---', anchorBlock, contextBlock, '--- End ---']
-      : []),
-    '',
     historyBlock,
+    ...(passages.length
+      ? ['--- Found in the books for their next message (reference | what it says). Often none fits. ---', passageBlock(passages), '--- End ---']
+      : []),
     `Seeker: ${message}`,
-    replyNote(history, message, voice),
+    replyNote(history, message, voice, passages.length > 0),
     replyLanguageLine(message, voice),
     'Kanha:',
   ]

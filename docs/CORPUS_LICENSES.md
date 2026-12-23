@@ -11,11 +11,12 @@ The texts themselves (the Gita, the Upanishads, the Bhagavatam, the Yoga Sutras)
 | Yoga Sutras (`yoga_sutras`) | GRETIL plaintext (`ingest-yoga-sutras.ts`) | Same standard GRETIL notice | **Medium** |
 | Isha, Katha, Prashna, Mandukya, Aitareya Upanishads | GRETIL plaintext (`ingest-upanishads.ts`) | Same standard GRETIL notice | **Medium** |
 | Kena, Mundaka, Taittiriya Upanishads | sanskritdocuments.org ITRANS files (`ingest-local-upanishads.ts`) | The ingest script itself notes "volunteer-transcribed, **personal study use**" | **Medium–high** for commercial use |
-| English translations | none stored (the model paraphrases) | — | Low. **Keep it that way**: never paste copyrighted translations (e.g. BBT / Prabhupada, Easwaran, Gita Press English) into the corpus or prompts. |
+| Plain meanings (`data/scripture`, `scripture_passages`) | written by us from the Sanskrit, 23 Dec 2026 | no translation copied | Low. Needs a check by someone who knows the texts. |
+| English translations | none stored | — | Low. **Keep it that way**: never paste copyrighted translations (e.g. BBT / Prabhupada, Easwaran, Gita Press English) into the corpus or prompts. |
 
 ## Where it shows up
 
-- The Sanskrit text is sent to the LLM as context (internal use).
+- The Sanskrit text is no longer sent to the LLM for replies (since 23 Dec 2026); the offline answer reviewer still reads it.
 - **The new "Drawn from" panel shows the verse text to users.** That is republication, so it's the part to settle first.
 
 ## Options, cheapest first

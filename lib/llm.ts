@@ -24,7 +24,9 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     generationModel: 'openai/gpt-oss-120b',
     classifyModel: 'openai/gpt-oss-20b',
     // gpt-oss models reason before answering; keep that short so replies stay fast.
-    extraBody: (model) => (model.startsWith('openai/gpt-oss') ? { reasoning_effort: process.env.LLM_REASONING_EFFORT || 'low' } : {}),
+    // Qwen can answer without that step, and does here.
+    extraBody: (model) => (model.startsWith('openai/gpt-oss') ? { reasoning_effort: process.env.LLM_REASONING_EFFORT || 'low' }
+      : model.startsWith('qwen/') ? { reasoning_effort: 'none' } : {}),
   },
   nvidia: {
     baseURL: 'https://integrate.api.nvidia.com/v1',
@@ -237,45 +239,52 @@ export async function generateText(prompt: string, opts: LLMOptions = {}): Promi
   })
 }
 
-export async function* generateTextStream(prompt: string, opts: LLMOptions = {}): AsyncGenerator<string> {
+type Attempt = { provider: string; cfg: ProviderConfig; client: () => OpenAI; model: string }
+
+/** Who to ask, in order: the router's models at the main provider, then the backup provider. */
+function attempts(models: string[] | undefined): Attempt[] {
+  // The router's list is written for Groq, and a model set by hand in the environment wins over it.
+  const own = models?.length && ACTIVE_PROVIDER === 'groq' && !process.env.LLM_GENERATION_MODEL ? models : [GENERATION_MODEL]
+  return [
+    ...own.map((model) => ({ provider: ACTIVE_PROVIDER, cfg: primary, client: getClient, model })),
+    ...(fallbackCfg ? [{ provider: FALLBACK_PROVIDER!, cfg: fallbackCfg, client: () => getFallbackClient()!, model: fallbackCfg.generationModel }] : []),
+  ]
+}
+
+export async function* generateTextStream(prompt: string, opts: LLMOptions & { models?: string[] } = {}): AsyncGenerator<string> {
   const messages = [{ role: 'user' as const, content: prompt }]
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_GEN
   const idleMs = opts.streamIdleMs ?? DEFAULT_STREAM_IDLE
-  let yieldedAny = false
+  const list = attempts(opts.models)
 
-  try {
-    const stream = await raceTimeout(
-      getClient().chat.completions.create({ model: GENERATION_MODEL, messages, stream: true, max_tokens: MAX_OUTPUT_TOKENS, ...extra(primary, GENERATION_MODEL) } as OpenAI.ChatCompletionCreateParamsStreaming),
-      timeoutMs
-    )
-    // Watchdog the consumption too: a stream that opens then stalls mid-generation
-    // would otherwise hang forever. The idle-timeout error is tagged isTimeout, so
-    // shouldFallback() returns false for it — a stall surfaces rather than re-racing.
-    for await (const chunk of withStreamIdleTimeout(stream, idleMs)) {
-      const text = chunk.choices[0]?.delta?.content ?? ''
-      if (text) { yieldedAny = true; yield text }
-    }
-  } catch (err) {
-    const fb = getFallbackClient()
-    if (!yieldedAny && fb && fallbackCfg && shouldFallback(err)) {
-      console.warn('[llm] stream failed on', ACTIVE_PROVIDER, '(', errorCode(err), ') — falling back to', FALLBACK_PROVIDER)
-      const fallbackStream = await fb.chat.completions.create({
-        model: fallbackCfg.generationModel,
-        messages,
-        stream: true,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        ...extra(fallbackCfg, fallbackCfg.generationModel),
-      } as OpenAI.ChatCompletionCreateParamsStreaming)
-      for await (const chunk of withStreamIdleTimeout(fallbackStream, idleMs)) {
+  for (const [i, { provider, cfg, client, model }] of list.entries()) {
+    const last = i === list.length - 1
+    let yieldedAny = false
+    try {
+      const stream = await raceTimeout(
+        client().chat.completions.create(
+          { model, messages, stream: true, max_tokens: MAX_OUTPUT_TOKENS, ...extra(cfg, model) } as OpenAI.ChatCompletionCreateParamsStreaming,
+          // With another model waiting, don't sit out a rate limit: move on at once.
+          last ? undefined : { maxRetries: 0 },
+        ),
+        timeoutMs
+      )
+      // Watchdog the consumption too: a stream that opens then stalls mid-generation
+      // would otherwise hang forever. The idle-timeout error is tagged isTimeout, so
+      // shouldFallback() returns false for it — a stall surfaces rather than re-racing.
+      for await (const chunk of withStreamIdleTimeout(stream, idleMs)) {
         const text = chunk.choices[0]?.delta?.content ?? ''
-        if (text) yield text
+        if (text) { yieldedAny = true; yield text }
       }
-    } else {
-      throw err
+      return
+    } catch (err) {
+      if (yieldedAny || last || !shouldFallback(err)) throw err
+      console.warn('[llm] stream failed on', provider, model, '(', errorCode(err), ') — trying', list[i + 1].model)
     }
   }
 }
 
+export type Effort = 'none' | 'minimal' | 'low'
 export type OneReply = { text: string; ms: number; tokensIn: number; tokensCached: number; tokensOut: number }
 
 /**
@@ -283,7 +292,7 @@ export type OneReply = { text: string; ms: number; tokensIn: number; tokensCache
  * a silent fallback would credit one model with the other's answer.
  * An error carries `quotaId` when Google names the quota that ran out (the SDK drops that detail).
  */
-export async function askModel(provider: string, model: string, prompt: string, timeoutMs = 30_000, effort: 'minimal' | 'low' = 'low'): Promise<OneReply> {
+export async function askModel(provider: string, model: string, prompt: string, timeoutMs = 30_000, effort: Effort = 'low', maxTokens = MAX_OUTPUT_TOKENS): Promise<OneReply> {
   const cfg = PROVIDERS[provider]
   if (!cfg) throw new Error(`Unknown provider ${provider}`)
   const started = Date.now()
@@ -297,7 +306,7 @@ export async function askModel(provider: string, model: string, prompt: string, 
     client.chat.completions.create({
       model,
       messages: [{ role: 'user', content: prompt }],
-      max_tokens: MAX_OUTPUT_TOKENS,
+      max_tokens: maxTokens,
       reasoning_effort: effort,
       ...extra(cfg, model),
     } as OpenAI.ChatCompletionCreateParamsNonStreaming, { maxRetries: 0 }),

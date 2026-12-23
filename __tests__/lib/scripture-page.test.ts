@@ -77,7 +77,7 @@ describe('reply language', () => {
     expect(prompt.trimEnd().split('\n').slice(-2)[0]).toMatch(/Hindi/)
   })
 
-  const src = [{ text_source: 'bhagavad_gita', book_chapter: 2, verse: 47, text: 't' } as never]
+  const src = [{ source: 'bhagavad_gita', ref: '2.47', meaning: 'you own the work', book: 'Bhagavad Gita', title: 'Work', context: 'c', chapter: 2, verse: 47 }]
   const u = (content: string) => ({ role: 'user' as const, content })
   const k = (content: string) => ({ role: 'assistant' as const, content })
   const LEAF = '<page ref="bhagavad_gita chapter 2 verse 47" title="t"><teaching>x</teaching></page>'
@@ -101,7 +101,8 @@ describe('reply language', () => {
     const { buildPrompt } = await import('@/lib/prompts/chat')
     const p = buildPrompt(src, [u('hi'), k(`Yes, friend.\n${LEAF}\n<next>a|b</next>`)], 'everything', 'SYSTEM')
     expect(p.startsWith('SYSTEM')).toBe(true)
-    expect(p).toContain('Kanha: Yes, friend.\nSeeker: everything')
+    // Nothing between the static start and the conversation changes the cached part.
+    expect(p).toMatch(/^SYSTEM\nSeeker: hi\nKanha: Yes, friend\.\n--- Found[\s\S]*gita 2\.47 \| you own the work[\s\S]*\nSeeker: everything/)
     expect(p).not.toMatch(/<page|<next>a/)
     expect(p.lastIndexOf('Answer first')).toBeGreaterThan(p.indexOf('Seeker: everything'))
     expect(p.trimEnd().endsWith('Kanha:')).toBe(true)

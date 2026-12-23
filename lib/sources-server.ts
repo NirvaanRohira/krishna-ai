@@ -1,4 +1,4 @@
-import type { RRFResult } from '@/lib/retrieval/rrfMerge'
+import type { SourceRow } from '@/lib/verses/source'
 
 /**
  * What the browser receives about the passages an answer drew on. References always;
@@ -6,7 +6,7 @@ import type { RRFResult } from '@/lib/retrieval/rrfMerge'
  * corpus carry "reference only" / "personal study" terms until licensing is settled
  * (docs/CORPUS_LICENSES.md). Server-side, so the text never leaves the server otherwise.
  */
-export function publicSources(sources: RRFResult[]) {
+export function publicSources(sources: SourceRow[]) {
   const withText = process.env.SHOW_VERSE_TEXT === 'true'
   return sources.map((s) => ({
     text_source: s.text_source,

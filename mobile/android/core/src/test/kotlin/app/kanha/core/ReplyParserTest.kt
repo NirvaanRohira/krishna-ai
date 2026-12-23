@@ -54,6 +54,9 @@ What would that sentence be?"""
     @Test fun `references read as people say them`() {
         assertEquals("Bhagavad Gita 3.35", ReplyParser.refLabel("bhagavad_gita chapter 3 verse 35"))
         assertEquals("Srimad Bhagavatam 11.17.57", ReplyParser.refLabel("srimad_bhagavatam Skandha 11 Chapter 17 verse 57"))
-        assertEquals("From the teachings", ReplyParser.refLabel(""))
+        assertEquals("Srimad Bhagavatam 10.80", ReplyParser.refLabel("srimad_bhagavatam 10.80"))
+        assertEquals("Katha Upanishad 1.2.20", ReplyParser.refLabel("katha_upanishad 1.2.20"))
+        assertEquals("Yoga Sutras 1.33", ReplyParser.refLabel("yoga_sutras 1.33"))
+        for (none in listOf("", "katha_upanishad", "some book 3")) assertEquals("From the teachings", ReplyParser.refLabel(none))
     }
 }

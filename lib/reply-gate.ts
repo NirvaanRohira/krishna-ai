@@ -1,14 +1,12 @@
-import { parseRef, refInSources, splitReply } from '@/lib/scripture-page'
-import { lifeVerse } from '@/lib/verses/life'
-
-type Ref = { text_source: string; book_chapter: string | number; verse: string | number }
+import { splitReply } from '@/lib/scripture-page'
+import { canonicalRef, findPassage, type Passage } from '@/lib/scripture/passages'
 
 /**
  * Stands between the model and the person. Words pass straight through as they stream; markup is
  * held until it is whole and then checked, so what reaches the screen (website and app alike), the
  * voice and the database is always clean:
- *  - a verse leaf only if the verse is real (our own list, or a passage retrieved for this answer),
- *    and the leaf is complete;
+ *  - a verse leaf only if its verse is one of the passages found for this message, and the leaf is
+ *    complete;
  *  - nothing more said after the leaf;
  *  - the suggestions line always closed;
  *  - any other tag dropped.
@@ -21,9 +19,9 @@ export class ReplyGate {
   /** Everything that was let through: what to save. */
   text = ''
   /** The verse shown with this reply, if any. */
-  leaf: { chapter?: number; skandha?: number; verse?: number; text: 'gita' | 'bhagavatam' | 'other' } | null = null
+  leaf: Passage | null = null
 
-  constructor(private readonly sources: Ref[], private readonly plain = false) {}
+  constructor(private readonly passages: Passage[], private readonly plain = false) {}
 
   push(chunk: string): string {
     this.held += chunk
@@ -85,12 +83,10 @@ export class ReplyGate {
     if (this.plain || this.leaf || !seg || seg.kind !== 'page') return ''
     const { ref, title, teaching, practice } = seg.page
     if (!title || !teaching || teaching.includes('<')) return ''
-    const p = parseRef(ref)
-    const known = (p.text === 'gita' && lifeVerse(p.chapter, p.verse)) || refInSources(ref, this.sources)
-    if (!known) return ''
-    this.leaf = p
+    const found = findPassage(ref, this.passages)
+    if (!found) return ''
+    this.leaf = found
     const clean = (s: string) => s.replace(/<[^>]*>?/g, '').replace(/\s+/g, ' ').trim()
-    const canonical = p.text === 'gita' ? `bhagavad_gita chapter ${p.chapter} verse ${p.verse}` : ref
-    return `<page ref="${canonical.replace(/"/g, '')}" title="${clean(title).replace(/"/g, '’')}"><teaching>${clean(teaching)}</teaching>${practice ? `<practice>${clean(practice)}</practice>` : ''}</page>`
+    return `<page ref="${canonicalRef(found)}" title="${clean(title).replace(/"/g, '’')}"><teaching>${clean(teaching)}</teaching>${practice ? `<practice>${clean(practice)}</practice>` : ''}</page>`
   }
 }

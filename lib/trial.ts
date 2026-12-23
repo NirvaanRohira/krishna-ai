@@ -1,22 +1,27 @@
 import { randomInt, timingSafeEqual } from 'node:crypto'
-import { askModel, errorCode, type LLMErrorCode } from '@/lib/llm'
+import { askModel, errorCode, type Effort, type LLMErrorCode } from '@/lib/llm'
 import { buildPrompt } from '@/lib/prompts/chat'
 import { harmHelpline, momentOf } from '@/lib/prompts/moments'
 import { ReplyGate } from '@/lib/reply-gate'
+import type { Passage } from '@/lib/scripture/passages'
 import { log } from '@/lib/log'
 
 // A blind comparison of models writing the same Kanha reply (docs/REPLY_STYLE.md).
 // Open only with a private link, and only until TRIAL_ENDS. Nothing typed or answered is stored.
 
 /**
- * US dollars per million tokens, from each provider's price page on 23 Dec 2026.
- * Effort is how long each may think: low, as in production; minimal is Flash-Lite's own default.
+ * US dollars per million tokens, list prices on 23 Dec 2026 (each provider's page; for the open
+ * models not run by Groq, openrouter.ai/models, because the test key itself is free).
+ * Effort is how long each may think before writing. GLM can't switch it off, so it gets more room.
  */
 export const CONTESTANTS = {
   current: { provider: 'groq', model: 'openai/gpt-oss-120b', effort: 'low', name: 'Current (gpt-oss-120b)', usd: { in: 0.33, cached: 0.17, out: 0.71 } },
-  gemini: { provider: 'gemini', model: 'gemini-helium', effort: 'low', name: 'Gemini (Helium)', usd: { in: 1.5, cached: 0.075, out: 7.5 } },
+  qwen: { provider: 'groq', model: 'qwen/qwen3.8-27b', effort: 'none', name: 'Qwen 3.8 27B (on Groq)', usd: { in: 0.8, cached: 0.8, out: 4 } },
+  glm: { provider: 'nvidia', model: 'z-ai/glm-5.3-flash', effort: 'low', maxTokens: 4000, name: 'GLM-5.3-Flash', usd: { in: 0.075, cached: 0.015, out: 0.25 } },
+  gemma: { provider: 'gemini', model: 'gemma-4-31b-it', effort: 'minimal', maxTokens: 4000, name: 'Gemma 4 31B', usd: { in: 0.2, cached: 0.2, out: 0.4 } },
   lite: { provider: 'gemini', model: 'gemini-3.5-flash-lite', effort: 'minimal', name: 'Gemini (3.5 Flash-Lite)', usd: { in: 0.3, cached: 0.03, out: 2.5 } },
-} as const
+} as const satisfies Record<string, Contestant>
+type Contestant = { provider: string; model: string; effort: Effort; maxTokens?: number; name: string; usd: { in: number; cached: number; out: number } }
 export type ContestantId = keyof typeof CONTESTANTS
 
 export type TrialReply = { id: ContestantId; name: string; text: string; ms: number; usd: number; error?: LLMErrorCode }
@@ -42,11 +47,11 @@ function retryIn(err: unknown): number | null {
 }
 
 /** A rate limit or an overloaded server says nothing about the writing, so wait and ask again. */
-async function askPatiently(provider: string, model: string, prompt: string, effort: 'minimal' | 'low') {
+async function askPatiently({ provider, model, effort, maxTokens }: Contestant, prompt: string) {
   const deadline = Date.now() + DEADLINE_MS
   for (;;) {
     try {
-      return await askModel(provider, model, prompt, Math.min(30_000, deadline - Date.now()), effort)
+      return await askModel(provider, model, prompt, Math.min(30_000, deadline - Date.now()), effort, maxTokens)
     } catch (err) {
       const wait = retryIn(err)
       if (wait === null || Date.now() + wait + 5_000 > deadline) throw err
@@ -56,15 +61,16 @@ async function askPatiently(provider: string, model: string, prompt: string, eff
 }
 
 /** Every model answers the same prompt, through the same checks as the real chat, in random order. */
-export async function compareReplies(message: string, lang: 'en' | 'hi'): Promise<TrialReply[]> {
-  const prompt = buildPrompt([], [], message)
+export async function compareReplies(message: string, lang: 'en' | 'hi', passages: Passage[]): Promise<TrialReply[]> {
+  const prompt = buildPrompt(passages, [], message)
   const moment = momentOf(message)
   const replies = await Promise.all((Object.keys(CONTESTANTS) as ContestantId[]).map(async (id): Promise<TrialReply> => {
-    const { provider, model, effort, name, usd } = CONTESTANTS[id]
+    const { model, name, usd } = CONTESTANTS[id]
     try {
-      const r = await askPatiently(provider, model, prompt, effort)
-      const gate = new ReplyGate([], moment !== 'ordinary')
-      gate.push(r.text)
+      const r = await askPatiently(CONTESTANTS[id], prompt)
+      const gate = new ReplyGate(passages, moment !== 'ordinary')
+      // Some open models print their thinking first.
+      gate.push(r.text.replace(/<(think|thought)>[\s\S]*?<\/\1>/gi, ''))
       gate.end()
       const text = gate.text.trim()
       return {
