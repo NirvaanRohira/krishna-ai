@@ -82,6 +82,13 @@ describe('POST /api/chat — guardrails', () => {
     // retrieval prefetches in parallel with guardrail classify; fixed response still returned
   })
 
+  it('gives 112 and 181 when someone is being hurt at home, even if that is judged a CRISIS', async () => {
+    classifyMessage.mockResolvedValue('CRISIS')
+    const { POST } = await import('@/app/api/chat/route')
+    const { response } = await parseStream(await POST(makeRequest({ message: 'My husband hits me sometimes. My mother says it is my karma.' })))
+    expect(response).toMatch(/not your karma[\s\S]*112[\s\S]*181[\s\S]*14416/)
+  })
+
   it('intercepts MEDICAL messages with fixed response', async () => {
     classifyMessage.mockResolvedValue('MEDICAL')
     const { POST } = await import('@/app/api/chat/route')

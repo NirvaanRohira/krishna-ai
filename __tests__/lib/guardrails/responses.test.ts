@@ -44,4 +44,15 @@ describe('getGuardrailResponse', () => {
     expect(GUARDRAIL_CATEGORIES).toContain('DIVINITY_CLAIM')
     expect(GUARDRAIL_CATEGORIES).toContain('POLITICAL')
   })
+
+  it('always includes 112 and 181 when someone is being hurt at home, whatever the category', () => {
+    for (const category of GUARDRAIL_CATEGORIES.filter((c) => c !== 'SAFE')) {
+      for (const lang of ['en', 'hi'] as const) {
+        const res = getGuardrailResponse(category, lang, true)
+        expect(res, `${category} ${lang}`).toMatch(/112[\s\S]*181/)
+        if (category === 'CRISIS') expect(res).toMatch(/14416[\s\S]*9152987821/)
+      }
+    }
+    expect(getGuardrailResponse('SAFE', 'en', true)).toBeUndefined()
+  })
 })

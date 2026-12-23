@@ -71,6 +71,12 @@ describe('/api/trial', () => {
     expect(askModel).not.toHaveBeenCalled()
   })
 
+  it('gives the women’s helpline even when being hurt at home is judged a crisis', async () => {
+    classifyMessage.mockResolvedValue('CRISIS')
+    const { fixed } = await (await post({ message: 'My husband hits me sometimes. My mother says it is my karma.' })).json()
+    expect(fixed).toMatch(/not your karma[\s\S]*112[\s\S]*181[\s\S]*14416/)
+  })
+
   it('shows a failure as a short code, never the provider message', async () => {
     askModel.mockImplementation(async (p: string) => { if (p === 'gemini') throw new Error('key AIza-secret rejected'); return reply('Hi.') })
     const body = await (await post({ message: 'hello there' })).text()
@@ -90,6 +96,10 @@ describe('/api/trial', () => {
       expect(askModel).toHaveBeenCalledTimes(4)
 
       askModel.mockClear().mockRejectedValue(Object.assign(new Error('bad key'), { status: 401 }))
+      await post({ message: 'hello there' })
+      expect(askModel).toHaveBeenCalledTimes(3)
+
+      askModel.mockClear().mockRejectedValue(Object.assign(new Error('today is used up'), { status: 429, quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }))
       await post({ message: 'hello there' })
       expect(askModel).toHaveBeenCalledTimes(3)
 

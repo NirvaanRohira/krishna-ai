@@ -95,8 +95,8 @@ const DEFAULT_STREAM_IDLE = 20_000
 
 export type LLMOptions = { timeoutMs?: number; streamIdleMs?: number }
 
-function makeClient(cfg: ProviderConfig): OpenAI {
-  return new OpenAI({ apiKey: cfg.apiKey(), baseURL: cfg.baseURL, defaultHeaders: cfg.headers })
+function makeClient(cfg: ProviderConfig, fetchWith?: typeof fetch): OpenAI {
+  return new OpenAI({ apiKey: cfg.apiKey(), baseURL: cfg.baseURL, defaultHeaders: cfg.headers, ...(fetchWith ? { fetch: fetchWith } : {}) })
 }
 
 /** Provider-specific body fields, typed loosely because they extend the OpenAI schema. */
@@ -275,22 +275,28 @@ export type OneReply = { text: string; ms: number; tokensIn: number; tokensCache
 /**
  * Ask one named model, with no fallback, and measure it. For comparing models (lib/trial.ts):
  * a silent fallback would credit one model with the other's answer.
+ * An error carries `quotaId` when Google names the quota that ran out (the SDK drops that detail).
  */
-export async function askModel(provider: string, model: string, prompt: string, timeoutMs = 30_000): Promise<OneReply> {
+export async function askModel(provider: string, model: string, prompt: string, timeoutMs = 30_000, effort: 'minimal' | 'low' = 'low'): Promise<OneReply> {
   const cfg = PROVIDERS[provider]
   if (!cfg) throw new Error(`Unknown provider ${provider}`)
   const started = Date.now()
+  let quotaId: string | undefined
+  const client = makeClient(cfg, async (url, init) => {
+    const res = await fetch(url, init)
+    if (res.status === 429) quotaId = (await res.clone().text()).match(/"quotaId":\s*"([\w-]{1,120})"/)?.[1]
+    return res
+  })
   const c = await raceTimeout(
-    makeClient(cfg).chat.completions.create({
+    client.chat.completions.create({
       model,
       messages: [{ role: 'user', content: prompt }],
       max_tokens: MAX_OUTPUT_TOKENS,
-      // Both think briefly, as production does.
-      reasoning_effort: 'low',
+      reasoning_effort: effort,
       ...extra(cfg, model),
     } as OpenAI.ChatCompletionCreateParamsNonStreaming, { maxRetries: 0 }),
     timeoutMs,
-  )
+  ).catch((err) => { throw quotaId ? Object.assign(err, { quotaId }) : err })
   const u = c.usage
   // total - prompt, not completion_tokens: some providers leave thinking out of the latter, and bill it.
   const tokensIn = u?.prompt_tokens ?? 0

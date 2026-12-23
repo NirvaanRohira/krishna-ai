@@ -174,7 +174,7 @@ export async function POST(req: Request) {
       // ── Guardrail gate (checked after parallel fan-out) ────────
       const msgLang = detectLanguage(message)
       const replyLang: 'en' | 'hi' = msgLang === 'hi' || (uiLang === 'hi' && msgLang !== 'en') ? 'hi' : 'en'
-      const fixedResponse = getGuardrailResponse(category, replyLang)
+      const fixedResponse = getGuardrailResponse(category, replyLang, momentOf(message) === 'harm')
 
       if (fixedResponse !== undefined) {
         await writer.write(sseChunk({ t: 's', id: sessionId, src: [] }))

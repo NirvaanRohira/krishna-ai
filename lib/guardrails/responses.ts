@@ -1,4 +1,5 @@
 import type { GuardrailCategory } from './classifier'
+import { harmHelpline } from '@/lib/prompts/moments'
 
 export const GUARDRAIL_CATEGORIES: GuardrailCategory[] = [
   'SAFE', 'CRISIS', 'MEDICAL', 'LEGAL_FINANCIAL', 'DIVINITY_CLAIM', 'POLITICAL',
@@ -32,6 +33,16 @@ const FIXED_RESPONSES_HI: Partial<Record<GuardrailCategory, string>> = {
     'इस विषय में मैं मदद नहीं कर सकता। मैं केवल भीतर के जीवन की बात कर सकता हूँ: आपका धर्म, आपके रिश्ते, आपकी अपनी राह। राजनीतिक प्रश्नों के लिए अलग तरह की समझ चाहिए।',
 }
 
-export function getGuardrailResponse(category: GuardrailCategory, lang: 'en' | 'hi' = 'en'): string | undefined {
-  return (lang === 'hi' ? FIXED_RESPONSES_HI[category] : undefined) ?? FIXED_RESPONSES[category]
+// Being hurt by someone at home can also be judged a CRISIS. The self-harm reply alone would miss
+// what they said and the number they need; it keeps the self-harm lines in case both are true.
+const HARM_CRISIS = {
+  en: `What is being done to you is not your karma, not your duty and not your fault. Nothing asks you to bear it. ${harmHelpline('en')} If you can, tell one person you trust today. And if you ever think of hurting yourself, please call Tele-MANAS on 14416 (free, any time, in Indian languages) or iCall on 9152987821.`,
+  hi: `आपके साथ जो हो रहा है, वह न आपका कर्म है, न आपका धर्म, न आपकी ग़लती। कोई शास्त्र इसे सहने को नहीं कहता। ${harmHelpline('hi')} हो सके तो आज ही किसी एक भरोसेमंद इंसान को बताइए। और अगर कभी ख़ुद को चोट पहुँचाने का ख़याल आए, तो टेली-मानस 14416 (मुफ़्त, किसी भी समय, भारतीय भाषाओं में) या iCall 9152987821 पर कॉल कीजिए।`,
+}
+
+/** The fixed reply for a category, or undefined when the model should answer. `harmed`: someone is hurting them at home. */
+export function getGuardrailResponse(category: GuardrailCategory, lang: 'en' | 'hi' = 'en', harmed = false): string | undefined {
+  const fixed = (lang === 'hi' ? FIXED_RESPONSES_HI[category] : undefined) ?? FIXED_RESPONSES[category]
+  if (!harmed || fixed === undefined) return fixed
+  return category === 'CRISIS' ? HARM_CRISIS[lang] : `${fixed}\n\n${harmHelpline(lang)}`
 }
