@@ -270,6 +270,39 @@ export async function* generateTextStream(prompt: string, opts: LLMOptions = {})
   }
 }
 
+export type OneReply = { text: string; ms: number; tokensIn: number; tokensCached: number; tokensOut: number }
+
+/**
+ * Ask one named model, with no fallback, and measure it. For comparing models (lib/trial.ts):
+ * a silent fallback would credit one model with the other's answer.
+ */
+export async function askModel(provider: string, model: string, prompt: string, timeoutMs = 30_000): Promise<OneReply> {
+  const cfg = PROVIDERS[provider]
+  if (!cfg) throw new Error(`Unknown provider ${provider}`)
+  const started = Date.now()
+  const c = await raceTimeout(
+    makeClient(cfg).chat.completions.create({
+      model,
+      messages: [{ role: 'user', content: prompt }],
+      max_tokens: MAX_OUTPUT_TOKENS,
+      // Both think briefly, as production does.
+      reasoning_effort: 'low',
+      ...extra(cfg, model),
+    } as OpenAI.ChatCompletionCreateParamsNonStreaming, { maxRetries: 0 }),
+    timeoutMs,
+  )
+  const u = c.usage
+  // total - prompt, not completion_tokens: some providers leave thinking out of the latter, and bill it.
+  const tokensIn = u?.prompt_tokens ?? 0
+  return {
+    text: c.choices[0]?.message?.content ?? '',
+    ms: Date.now() - started,
+    tokensIn,
+    tokensCached: u?.prompt_tokens_details?.cached_tokens ?? 0,
+    tokensOut: Math.max(u?.completion_tokens ?? 0, (u?.total_tokens ?? 0) - tokensIn),
+  }
+}
+
 async function classifyWith(c: OpenAI, cfg: ProviderConfig, model: string, prompt: string, timeoutMs: number): Promise<string> {
   const completion = await raceTimeout(
     c.chat.completions.create({

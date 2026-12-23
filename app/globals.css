@@ -1220,3 +1220,15 @@ button.verse-leaf__head { cursor: pointer; }
 /* The avatar alone, inside the mobile app (app/embed/avatar): the app draws its own controls
    below it, so the figure fills the whole stage. */
 .avatar-embed .avatar-painted { top: 0; bottom: 0; }
+
+/* ── Reply trial (owner only, /trial) ─────────────────────────── */
+.trial { max-width: 64rem; }
+.trial > p { margin: 0 0 12px; }
+.trial__form { display: flex; flex-direction: column; gap: 8px; margin: 24px 0; }
+.trial__form textarea { width: 100%; padding: 12px 16px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--bg); color: var(--ink); font: inherit; resize: vertical; }
+.trial__row { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.trial__note { white-space: pre-line; }
+.trial__pair { display: grid; gap: 24px; }
+.trial__pair .message-bubble { max-width: none; }
+.trial__reset { min-height: 40px; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-decoration: underline; cursor: pointer; }
+@media (min-width: 800px) { .trial__pair { grid-template-columns: 1fr 1fr; gap: 40px; } }

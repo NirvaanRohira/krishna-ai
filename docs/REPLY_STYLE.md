@@ -73,6 +73,20 @@ dropped. If someone cites a verse the Gita doesn't have, `missingGitaVerse()` te
 
 Self-harm is caught earlier by the guardrail and gets a fixed reply with helplines.
 
+## Choosing the model: the blind trial
+
+`/trial#<key>` shows two replies to the same message, one from the current model and one from Gemini,
+in random order with the names hidden until six are judged. Both get the real prompt, `ReplyGate`, the
+fixed safety replies and the helplines, so only the writing differs. Picks stay in the browser; the
+server stores nothing. It also measures speed and cost per reply.
+
+- The contestants are in `lib/trial.ts`. Gemini is pinned to `gemini-helium`, not `gemini-flash-latest`,
+  because Google can change what a "latest" name points to in the middle of a comparison.
+- It tests single messages only, not long conversations or voice.
+- **Before Gemini writes replies for real people, billing must be on for its Google project.** On the
+  unpaid tier Google may use messages to improve its products and human reviewers may read them
+  (ai.google.dev/gemini-api/terms, read 23 Dec 2026). The same applies today to its use as the backup model.
+
 ## Changing it
 
 Change the prompt, then compare old and new on `evals/questions.json` before shipping

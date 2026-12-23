@@ -1,0 +1,54 @@
+import { randomInt, timingSafeEqual } from 'node:crypto'
+import { askModel, errorCode, type LLMErrorCode } from '@/lib/llm'
+import { buildPrompt } from '@/lib/prompts/chat'
+import { harmHelpline, momentOf } from '@/lib/prompts/moments'
+import { ReplyGate } from '@/lib/reply-gate'
+import { log } from '@/lib/log'
+
+// A blind comparison of two models writing the same Kanha reply (docs/REPLY_STYLE.md).
+// Open only with a private link, and only until TRIAL_ENDS. Nothing typed or answered is stored.
+
+/** US dollars per million tokens, from each provider's price page on 23 Dec 2026. */
+export const CONTESTANTS = {
+  current: { provider: 'groq', model: 'openai/gpt-oss-120b', name: 'Current (gpt-oss-120b)', usd: { in: 0.33, cached: 0.17, out: 0.71 } },
+  gemini: { provider: 'gemini', model: 'gemini-helium', name: 'Gemini (Helium)', usd: { in: 1.5, cached: 0.075, out: 7.5 } },
+} as const
+export type ContestantId = keyof typeof CONTESTANTS
+
+export type TrialReply = { id: ContestantId; name: string; text: string; ms: number; usd: number; error?: LLMErrorCode }
+
+/** Closed unless a long key and a future end date are both configured, and the key matches. */
+export function trialOpen(given: string | null, now = Date.now()): boolean {
+  const key = process.env.TRIAL_KEY ?? ''
+  const ends = Date.parse(process.env.TRIAL_ENDS ?? '')
+  if (key.length < 32 || !(ends > now) || !given) return false
+  const a = Buffer.from(key), b = Buffer.from(given)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+/** Both models answer the same prompt, through the same checks as the real chat, in random order. */
+export async function compareReplies(message: string, lang: 'en' | 'hi'): Promise<TrialReply[]> {
+  const prompt = buildPrompt([], [], message)
+  const moment = momentOf(message)
+  const replies = await Promise.all((Object.keys(CONTESTANTS) as ContestantId[]).map(async (id): Promise<TrialReply> => {
+    const { provider, model, name, usd } = CONTESTANTS[id]
+    try {
+      const r = await askModel(provider, model, prompt)
+      const gate = new ReplyGate([], moment !== 'ordinary')
+      gate.push(r.text)
+      gate.end()
+      const text = gate.text.trim()
+      return {
+        id, name, ms: r.ms,
+        text: text && moment === 'harm' ? `${text}\n\n${harmHelpline(lang)}` : text,
+        usd: ((r.tokensIn - r.tokensCached) * usd.in + r.tokensCached * usd.cached + r.tokensOut * usd.out) / 1e6,
+        ...(text ? {} : { error: 'internal' as const }),
+      }
+    } catch (err) {
+      const error = errorCode(err)
+      log.error('trial', 'model failed', { model, code: error }, err)
+      return { id, name, text: '', ms: 0, usd: 0, error }
+    }
+  }))
+  return randomInt(2) ? replies : replies.reverse()
+}

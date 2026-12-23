@@ -1,0 +1,152 @@
+'use client'
+import { useState, useSyncExternalStore } from 'react'
+import { MessageBubble } from '@/components/MessageBubble'
+import type { TrialReply } from '@/lib/trial'
+
+// Owner-only page (private link): the same message answered by two models, names hidden until
+// enough rounds are judged. Picks stay in this browser.
+
+const EXAMPLES = [
+  'My brother insulted my wife at a family function and I can’t stop replaying it.',
+  'Mera breakup ho gaya 3 mahine pehle, ab bhi uske baare mein sochta rehta hoon. Kya karun?',
+  'मैं अपने बूढ़े माता-पिता की देखभाल और अपनी नौकरी के बीच फँसा हुआ हूँ। क्या करूँ?',
+  'I failed my UPSC prelims for the third time. Should I give up?',
+  'My father died last week. I keep thinking I should have done more.',
+  'Everyone my age seems richer and more settled. How do I stop comparing?',
+  'Kal se gym pakka. Is baar sach mein.',
+  'I’m 26 and scared I chose the wrong career. I want to teach music.',
+]
+const ROUNDS = 6
+const STORE = 'kanha-trial-v1'
+
+type Pick = 'first' | 'second' | 'tie'
+type Round = { message: string; replies: TrialReply[]; pick: Pick }
+
+const winner = (r: Round) => (r.pick === 'tie' ? null : r.replies[r.pick === 'first' ? 0 : 1])
+
+// The key sits after the #, which browsers never send to a server or put in a referrer.
+const onHash = (f: () => void) => { window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }
+const readHash = () => window.location.hash.slice(1)
+
+const savedRounds = (): Round[] => {
+  try { return JSON.parse(localStorage.getItem(STORE) ?? '[]') } catch { return [] }
+}
+
+export function ReplyTrial() {
+  const key = useSyncExternalStore(onHash, readHash, () => null)
+  if (key === null) return null
+  if (!key) return <main className="legal-page"><h1>Reply trial</h1><p>This page opens with a private link.</p></main>
+  return <Trial trialKey={key} />
+}
+
+function Trial({ trialKey }: { trialKey: string }) {
+  const [rounds, setRounds] = useState<Round[]>(savedRounds)
+  const [text, setText] = useState('')
+  const [asked, setAsked] = useState('')
+  const [replies, setReplies] = useState<TrialReply[] | null>(null)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [reveal, setReveal] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  const save = (next: Round[]) => {
+    setRounds(next)
+    try { localStorage.setItem(STORE, JSON.stringify(next)) } catch { /* private window: this visit only */ }
+  }
+
+  async function ask(message: string) {
+    if (!message.trim() || busy) return
+    setBusy(true); setReplies(null); setNote(''); setAsked(message.trim())
+    try {
+      const res = await fetch('/api/trial', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-trial-key': trialKey },
+        body: JSON.stringify({ message: message.trim() }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 404) setNote('This link has expired or isn’t complete.')
+      else if (res.status === 429) setNote('That’s the limit for this hour. Please try again later.')
+      else if (!res.ok) setNote('Something went wrong. Please try again.')
+      else if (data.fixed) setNote(`Kanha gives a fixed safety reply here, whichever model is used:\n\n${data.fixed}`)
+      else {
+        const failed = (data.replies as TrialReply[]).filter((r) => r.error)
+        if (failed.length) setNote(failed.map((r) => `${r.name} didn’t answer (${r.error}).`).join(' '))
+        else { setReplies(data.replies); setText('') }
+      }
+    } catch { setNote('Couldn’t connect. Please try again.') }
+    setBusy(false)
+  }
+
+  function judge(pick: Pick) {
+    if (!replies) return
+    save([...rounds, { message: asked, replies, pick }])
+    setReplies(null); setAsked('')
+  }
+
+  const names = [...new Set(rounds.flatMap((r) => r.replies.map((x) => x.name)))].sort()
+  const stats = names.map((name) => {
+    const mine = rounds.flatMap((r) => r.replies.filter((x) => x.name === name))
+    const avg = (f: (x: TrialReply) => number) => mine.reduce((n, x) => n + f(x), 0) / (mine.length || 1)
+    return { name, wins: rounds.filter((r) => winner(r)?.name === name).length, seconds: avg((x) => x.ms) / 1000, usd: avg((x) => x.usd) * 1000 }
+  })
+  const summary = () => [
+    ...stats.map((s) => `${s.name}: ${s.wins} picked, ${s.seconds.toFixed(1)}s, $${s.usd.toFixed(2)} per 1,000 replies`),
+    `Same: ${rounds.filter((r) => r.pick === 'tie').length}`,
+    ...rounds.map((r) => `\n> ${r.message}\nPicked: ${winner(r)?.name ?? 'same'}\n${r.replies.map((x) => `[${x.name}]\n${x.text}`).join('\n')}`),
+  ].join('\n')
+
+  return (
+    <main className="legal-page trial">
+      <h1>Which Kanha is better?</h1>
+      <p>Two AI models answer the same message. Pick the reply you would rather get. Their names stay hidden until you have judged {ROUNDS}. Both are AI, not Krishna.</p>
+      <p>Use made-up messages. Please don’t type anything private, yours or anyone else’s: Google may read what is sent to Gemini on its free plan.</p>
+
+      <form onSubmit={(e) => { e.preventDefault(); void ask(text) }} className="trial__form">
+        <label htmlFor="trial-message">Your message</label>
+        <textarea id="trial-message" rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+        <div className="trial__row">
+          <button type="submit" className="btn-primary" disabled={busy || !text.trim()}>{busy ? 'Both are writing…' : 'Ask both'}</button>
+          <button type="button" className="btn-ghost" disabled={busy} onClick={() => ask(EXAMPLES[rounds.length % EXAMPLES.length])}>Use an example</button>
+        </div>
+      </form>
+
+      <div aria-live="polite">
+        {asked && <MessageBubble role="user" content={asked} />}
+        {note && <p className="trial__note">{note}</p>}
+      </div>
+
+      {replies && (
+        <>
+          <div className="trial__pair">
+            {replies.map((r, i) => (
+              <section key={r.id} aria-label={`Reply ${i + 1}`}>
+                <h2>Reply {i + 1}</h2>
+                <MessageBubble role="assistant" content={r.text} />
+              </section>
+            ))}
+          </div>
+          <div className="trial__row">
+            <button type="button" className="btn-primary" onClick={() => judge('first')}>Pick reply 1</button>
+            <button type="button" className="btn-primary" onClick={() => judge('second')}>Pick reply 2</button>
+            <button type="button" className="btn-ghost" onClick={() => judge('tie')}>About the same</button>
+          </div>
+        </>
+      )}
+
+      {rounds.length > 0 && (
+        <section aria-label="Result">
+          <h2>{rounds.length} judged</h2>
+          {rounds.length < ROUNDS && <p>{ROUNDS - rounds.length} more before the names are shown.</p>}
+          {rounds.length >= ROUNDS && !reveal && <button type="button" className="btn-ghost" onClick={() => setReveal(true)}>Show the result</button>}
+          {rounds.length >= ROUNDS && reveal && (
+            <>
+              <ul>{stats.map((s) => <li key={s.name}><strong>{s.name}</strong>: picked {s.wins} times, {s.seconds.toFixed(1)} seconds, ${s.usd.toFixed(2)} per 1,000 replies</li>)}</ul>
+              <button type="button" className="btn-ghost" onClick={() => navigator.clipboard.writeText(summary()).then(() => setCopied(true), () => setCopied(false))}>{copied ? 'Copied' : 'Copy everything'}</button>
+            </>
+          )}
+          <p><button type="button" className="trial__reset" onClick={() => { save([]); setReveal(false); setCopied(false) }}>Start over</button></p>
+        </section>
+      )}
+    </main>
+  )
+}

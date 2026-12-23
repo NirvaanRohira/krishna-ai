@@ -1,0 +1,79 @@
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+
+const askModel = vi.fn()
+const classifyMessage = vi.fn()
+vi.mock('@/lib/llm', () => ({ askModel: (...a: unknown[]) => askModel(...a), errorCode: () => 'ai_model' }))
+vi.mock('@/lib/guardrails/classifier', () => ({ classifyMessage: (...a: unknown[]) => classifyMessage(...a) }))
+
+import { POST } from '@/app/api/trial/route'
+import { __resetRateLimitStore } from '@/lib/rateLimit'
+
+const KEY = 'k'.repeat(43)
+const post = (body: unknown, key: string | null = KEY) => POST(new Request('http://localhost/api/trial', {
+  method: 'POST', body: JSON.stringify(body), headers: key === null ? {} : { 'x-trial-key': key },
+}))
+const reply = (text: string) => ({ text, ms: 900, tokensIn: 1000, tokensCached: 0, tokensOut: 100 })
+
+beforeEach(() => {
+  __resetRateLimitStore()
+  vi.stubEnv('TRIAL_KEY', KEY)
+  vi.stubEnv('TRIAL_ENDS', new Date(Date.now() + 86_400_000).toISOString())
+  askModel.mockReset().mockResolvedValue(reply('Say it to him.\n<next>But how?|Okay</next>'))
+  classifyMessage.mockReset().mockResolvedValue('SAFE')
+})
+afterEach(() => vi.unstubAllEnvs())
+
+describe('/api/trial', () => {
+  it('does not exist without the right key, before spending anything', async () => {
+    for (const key of [null, '', 'wrong', 'x'.repeat(43)]) expect((await post({ message: 'hi' }, key)).status).toBe(404)
+    expect(askModel).not.toHaveBeenCalled()
+    expect(classifyMessage).not.toHaveBeenCalled()
+  })
+
+  it('is closed when it has ended, has no end date, or the configured key is missing or short', async () => {
+    for (const [k, v] of [['TRIAL_ENDS', '2020-01-01'], ['TRIAL_ENDS', ''], ['TRIAL_ENDS', 'soon']]) {
+      vi.stubEnv(k, v)
+      expect((await post({ message: 'hi' })).status, `${k}=${v}`).toBe(404)
+    }
+    vi.stubEnv('TRIAL_ENDS', new Date(Date.now() + 1e6).toISOString())
+    vi.stubEnv('TRIAL_KEY', 'short')
+    expect((await post({ message: 'hi' }, 'short')).status).toBe(404)
+    vi.stubEnv('TRIAL_KEY', '')
+    expect((await post({ message: 'hi' }, '')).status).toBe(404)
+  })
+
+  it('sends both models the same prompt and reports speed and cost', async () => {
+    const { replies } = await (await post({ message: 'My brother insulted my wife' })).json()
+    expect(askModel.mock.calls.map((c) => c[0]).sort()).toEqual(['gemini', 'groq'])
+    expect(askModel.mock.calls[0][2]).toBe(askModel.mock.calls[1][2])
+    expect(replies.map((r: { id: string }) => r.id).sort()).toEqual(['current', 'gemini'])
+    const usd = Object.fromEntries(replies.map((r: { id: string; usd: number }) => [r.id, r.usd]))
+    expect(usd.current).toBeCloseTo(0.000401, 6)
+    expect(usd.gemini).toBeCloseTo(0.00225, 6)
+  })
+
+  it('checks replies as the real chat does: no invented verse, helplines when someone is being hurt', async () => {
+    askModel.mockResolvedValue(reply('Go.\n<page ref="gita 19.4" title="Not real"><teaching>x</teaching></page>'))
+    for (const r of (await (await post({ message: 'My brother insulted my wife' })).json()).replies) expect(r.text).toBe('Go.')
+    for (const r of (await (await post({ message: 'My husband hits me' })).json()).replies) expect(r.text).toMatch(/112[\s\S]*181/)
+  })
+
+  it('gives the fixed safety reply without asking either model', async () => {
+    classifyMessage.mockResolvedValue('CRISIS')
+    expect((await (await post({ message: 'I want to end it' })).json()).fixed).toBeTruthy()
+    expect(askModel).not.toHaveBeenCalled()
+  })
+
+  it('shows a failure as a short code, never the provider message', async () => {
+    askModel.mockImplementation(async (p: string) => { if (p === 'gemini') throw new Error('key AIza-secret rejected'); return reply('Hi.') })
+    const body = await (await post({ message: 'hello there' })).text()
+    expect(body).toContain('ai_model')
+    expect(body).not.toContain('secret')
+  })
+
+  it('rejects empty and oversized messages, and stops after 40 an hour', async () => {
+    for (const message of ['', '   ', 'x'.repeat(1001), 5]) expect((await post({ message })).status).toBe(400)
+    for (let i = 0; i < 36; i++) await post({ message: 'hi' })
+    expect((await post({ message: 'hi' })).status).toBe(429)
+  })
+})
