@@ -42,7 +42,7 @@ export function replyLanguageLine(message: string, voice = false): string {
   if (!name) return '[Reply in the language the seeker just wrote in, which looks like English. Not Hindi.]'
   return voice
     ? `[Speak your entire reply in ${name}.]`
-    : `[Write your entire reply in ${name}: your words, the leaf (except its ref) and the next line.]`
+    : `[Write your entire reply in ${name}: your words, the next line, and the title, teaching and practice of a leaf. A leaf still starts exactly <page ref="gita 2.47" title="…">, with its own reference.]`
 }
 
 const shortRef = (ref: string) => { const p = parseRef(ref); return p.text === 'gita' ? `gita ${p.chapter}.${p.verse}` : ref }

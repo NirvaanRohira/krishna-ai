@@ -80,6 +80,15 @@ describe('ReplyGate', () => {
     expect(run([LEAF, LEAF]).out.match(/<page/g)).toHaveLength(1)
   })
 
+  it('ends the reply at the leaf: more talk after it is dropped, suggestions are kept', () => {
+    for (const leaf of [LEAF, LEAF.replace(' ref="gita 2.47"', '')]) {
+      const { out } = run([`Say it to him.\n${leaf}\n\nAnd then, remember to `, 'breathe.\n<next>But why?|Okay</next>'])
+      expect(out).not.toMatch(/remember|breathe/)
+      expect(nextReplies(out)).toEqual(['But why?', 'Okay'])
+      expect(splitReply(out)[0]).toEqual({ kind: 'text', text: 'Say it to him.' })
+    }
+  })
+
   it('closes a forgotten next line, drops other tags, and keeps an honest "<"', () => {
     expect(run(['Hi.\n<next>But why?<br>Okay']).out).toBe('Hi.\n<next>But why?|Okay</next>')
     expect(run(['a <b>bold</b> word<br>', 'I <', '3 you, 2 < 3']).out).toBe('a bold wordI <3 you, 2 < 3')
