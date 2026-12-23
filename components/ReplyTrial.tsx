@@ -3,8 +3,8 @@ import { useState, useSyncExternalStore } from 'react'
 import { MessageBubble } from '@/components/MessageBubble'
 import type { TrialReply } from '@/lib/trial'
 
-// Owner-only page (private link): the same message answered by two models, names hidden until
-// enough rounds are judged. Picks stay in this browser.
+// Owner-only page (private link): the same message answered by several models, names hidden
+// until enough rounds are judged. Picks stay in this browser.
 
 const EXAMPLES = [
   'My brother insulted my wife at a family function and I can’t stop replaying it.',
@@ -19,18 +19,26 @@ const EXAMPLES = [
 const ROUNDS = 6
 const STORE = 'kanha-trial-v1'
 
-type Pick = 'first' | 'second' | 'tie'
-type Round = { message: string; replies: TrialReply[]; pick: Pick }
+/** `replies` holds every model asked, in the order shown; one that failed has an error and no text. */
+type Round = { message: string; replies: TrialReply[]; picked: TrialReply['id'] | null }
+/** How rounds were stored when there were only two models. */
+type OldRound = Omit<Round, 'picked'> & { pick: 'first' | 'second' | 'tie' }
 
-const winner = (r: Round) => (r.pick === 'tie' ? null : r.replies[r.pick === 'first' ? 0 : 1])
+const winner = (r: Round) => r.replies.find((x) => x.id === r.picked)
+
+const upgrade = (r: Round | OldRound): Round => {
+  if (!('pick' in r)) return r
+  const { pick, ...rest } = r
+  return { ...rest, picked: pick === 'tie' ? null : r.replies[pick === 'first' ? 0 : 1].id }
+}
+
+const savedRounds = (): Round[] => {
+  try { return (JSON.parse(localStorage.getItem(STORE) ?? '[]') as (Round | OldRound)[]).map(upgrade) } catch { return [] }
+}
 
 // The key sits after the #, which browsers never send to a server or put in a referrer.
 const onHash = (f: () => void) => { window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }
 const readHash = () => window.location.hash.slice(1)
-
-const savedRounds = (): Round[] => {
-  try { return JSON.parse(localStorage.getItem(STORE) ?? '[]') } catch { return [] }
-}
 
 export function ReplyTrial() {
   const key = useSyncExternalStore(onHash, readHash, () => null)
@@ -69,43 +77,52 @@ function Trial({ trialKey }: { trialKey: string }) {
       else if (!res.ok) setNote('Something went wrong. Please try again.')
       else if (data.fixed) setNote(`Kanha gives a fixed safety reply here, whichever model is used:\n\n${data.fixed}`)
       else {
-        const failed = (data.replies as TrialReply[]).filter((r) => r.error)
-        if (failed.length) setNote(failed.map((r) => `${r.name} didn’t answer (${r.error}).`).join(' '))
-        else { setReplies(data.replies); setText('') }
+        const all = data.replies as TrialReply[]
+        const failed = all.filter((r) => r.error).length
+        if (all.length - failed < 2) setNote('Too few models answered to compare. Please try again in a minute.')
+        else {
+          setReplies(all); setText('')
+          // Not which one: that would give the others away.
+          if (failed) setNote('One model didn’t answer this time. The result will say which.')
+        }
       }
     } catch { setNote('Couldn’t connect. Please try again.') }
     setBusy(false)
   }
 
-  function judge(pick: Pick) {
+  function judge(picked: Round['picked']) {
     if (!replies) return
-    save([...rounds, { message: asked, replies, pick }])
-    setReplies(null); setAsked('')
+    save([...rounds, { message: asked, replies, picked }])
+    setReplies(null); setAsked(''); setNote('')
   }
 
+  const shown = replies?.filter((r) => !r.error) ?? []
   const names = [...new Set(rounds.flatMap((r) => r.replies.map((x) => x.name)))].sort()
-  const stats = names.map((name) => {
-    const mine = rounds.flatMap((r) => r.replies.filter((x) => x.name === name))
-    const avg = (f: (x: TrialReply) => number) => mine.reduce((n, x) => n + f(x), 0) / (mine.length || 1)
-    return { name, wins: rounds.filter((r) => winner(r)?.name === name).length, seconds: avg((x) => x.ms) / 1000, usd: avg((x) => x.usd) * 1000 }
+  const results = names.map((name) => {
+    const all = rounds.flatMap((r) => r.replies.filter((x) => x.name === name))
+    const answered = all.filter((x) => !x.error)
+    const avg = (f: (x: TrialReply) => number) => answered.reduce((n, x) => n + f(x), 0) / (answered.length || 1)
+    const wins = rounds.filter((r) => winner(r)?.name === name).length
+    const failed = all.length - answered.length
+    return `${name}: picked ${wins} of ${answered.length}, ${(avg((x) => x.ms) / 1000).toFixed(1)} seconds, $${(avg((x) => x.usd) * 1000).toFixed(2)} per 1,000 replies${failed ? `, failed ${failed}` : ''}`
   })
   const summary = () => [
-    ...stats.map((s) => `${s.name}: ${s.wins} picked, ${s.seconds.toFixed(1)}s, $${s.usd.toFixed(2)} per 1,000 replies`),
-    `Same: ${rounds.filter((r) => r.pick === 'tie').length}`,
-    ...rounds.map((r) => `\n> ${r.message}\nPicked: ${winner(r)?.name ?? 'same'}\n${r.replies.map((x) => `[${x.name}]\n${x.text}`).join('\n')}`),
+    ...results,
+    `Same: ${rounds.filter((r) => r.picked === null).length}`,
+    ...rounds.map((r) => `\n> ${r.message}\nPicked: ${winner(r)?.name ?? 'same'}\n${r.replies.map((x) => `[${x.name}]\n${x.error ? `(no answer: ${x.error})` : x.text}`).join('\n')}`),
   ].join('\n')
 
   return (
     <main className="legal-page trial">
       <h1>Which Kanha is better?</h1>
-      <p>Two AI models answer the same message. Pick the reply you would rather get. Their names stay hidden until you have judged {ROUNDS}. Both are AI, not Krishna.</p>
+      <p>Three AI models answer the same message. Pick the reply you would rather get. Their names stay hidden until you have judged {ROUNDS}. All are AI, not Krishna.</p>
       <p>Use made-up messages. Please don’t type anything private, yours or anyone else’s: Google may read what is sent to Gemini on its free plan.</p>
 
       <form onSubmit={(e) => { e.preventDefault(); void ask(text) }} className="trial__form">
         <label htmlFor="trial-message">Your message</label>
         <textarea id="trial-message" rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
         <div className="trial__row">
-          <button type="submit" className="btn-primary" disabled={busy || !text.trim()}>{busy ? 'Both are writing…' : 'Ask both'}</button>
+          <button type="submit" className="btn-primary" disabled={busy || !text.trim()}>{busy ? 'They are writing…' : 'Ask all three'}</button>
           <button type="button" className="btn-ghost" disabled={busy} onClick={() => ask(EXAMPLES[rounds.length % EXAMPLES.length])}>Use an example</button>
         </div>
       </form>
@@ -116,10 +133,10 @@ function Trial({ trialKey }: { trialKey: string }) {
         {note && <p className="trial__note">{note}</p>}
       </div>
 
-      {replies && (
+      {shown.length > 0 && (
         <>
           <div className="trial__pair">
-            {replies.map((r, i) => (
+            {shown.map((r, i) => (
               <section key={r.id} aria-label={`Reply ${i + 1}`}>
                 <h2>Reply {i + 1}</h2>
                 <MessageBubble role="assistant" content={r.text} />
@@ -127,9 +144,8 @@ function Trial({ trialKey }: { trialKey: string }) {
             ))}
           </div>
           <div className="trial__row">
-            <button type="button" className="btn-primary" onClick={() => judge('first')}>Pick reply 1</button>
-            <button type="button" className="btn-primary" onClick={() => judge('second')}>Pick reply 2</button>
-            <button type="button" className="btn-ghost" onClick={() => judge('tie')}>About the same</button>
+            {shown.map((r, i) => <button key={r.id} type="button" className="btn-primary" onClick={() => judge(r.id)}>Pick reply {i + 1}</button>)}
+            <button type="button" className="btn-ghost" onClick={() => judge(null)}>About the same</button>
           </div>
         </>
       )}
@@ -141,7 +157,7 @@ function Trial({ trialKey }: { trialKey: string }) {
           {rounds.length >= ROUNDS && !reveal && <button type="button" className="btn-ghost" onClick={() => setReveal(true)}>Show the result</button>}
           {rounds.length >= ROUNDS && reveal && (
             <>
-              <ul>{stats.map((s) => <li key={s.name}><strong>{s.name}</strong>: picked {s.wins} times, {s.seconds.toFixed(1)} seconds, ${s.usd.toFixed(2)} per 1,000 replies</li>)}</ul>
+              <ul>{results.map((line) => <li key={line}>{line}</li>)}</ul>
               <button type="button" className="btn-ghost" onClick={() => navigator.clipboard.writeText(summary()).then(() => setCopied(true), () => setCopied(false))}>{copied ? 'Copied' : 'Copy everything'}</button>
             </>
           )}

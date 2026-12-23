@@ -75,16 +75,17 @@ Self-harm is caught earlier by the guardrail and gets a fixed reply with helplin
 
 ## Choosing the model: the blind trial
 
-`/trial#<key>` shows two replies to the same message, one from the current model and one from Gemini,
-in random order with the names hidden until six are judged. Both get the real prompt, `ReplyGate`, the
+`/trial#<key>` shows three replies to the same message: the current model, Gemini Helium and Gemini 3.5
+Flash-Lite, in random order with the names hidden until six are judged. All get the real prompt, `ReplyGate`, the
 fixed safety replies and the helplines, so only the writing differs. Picks stay in the browser; the
 server stores nothing. It also measures speed and cost per reply.
 
 - The contestants are in `lib/trial.ts`. Gemini is pinned to `gemini-helium`, not `gemini-flash-latest`,
   because Google can change what a "latest" name points to in the middle of a comparison.
 - A busy model (rate limit, overload) is asked again for up to 48 seconds; only the successful try is timed.
-- First live runs, 23 Dec 2026: the current model took about 0.9s and $1.60 per 1,000 replies; Gemini
-  took 4 to 19s and $9 to $13 per 1,000, and once returned 503. The current model answered a Hinglish
+  If one still fails, the others are shown and the failure is counted in the result.
+- First live runs, 23 Dec 2026: the current model took about 0.9s and $1.60 per 1,000 replies; Helium
+  took 4 to 22s and $9 to $13 per 1,000, and failed 2 of 9 (one 503, one timeout). The current model answered a Hinglish
   message in English although it was told to use Hinglish; Gemini didn't.
 - It tests single messages only, not long conversations or voice.
 - **Before Gemini writes replies for real people, billing must be on for its Google project.** On the

@@ -5,13 +5,14 @@ import { harmHelpline, momentOf } from '@/lib/prompts/moments'
 import { ReplyGate } from '@/lib/reply-gate'
 import { log } from '@/lib/log'
 
-// A blind comparison of two models writing the same Kanha reply (docs/REPLY_STYLE.md).
+// A blind comparison of models writing the same Kanha reply (docs/REPLY_STYLE.md).
 // Open only with a private link, and only until TRIAL_ENDS. Nothing typed or answered is stored.
 
 /** US dollars per million tokens, from each provider's price page on 23 Dec 2026. */
 export const CONTESTANTS = {
   current: { provider: 'groq', model: 'openai/gpt-oss-120b', name: 'Current (gpt-oss-120b)', usd: { in: 0.33, cached: 0.17, out: 0.71 } },
   gemini: { provider: 'gemini', model: 'gemini-helium', name: 'Gemini (Helium)', usd: { in: 1.5, cached: 0.075, out: 7.5 } },
+  lite: { provider: 'gemini', model: 'gemini-3.5-flash-lite', name: 'Gemini (3.5 Flash-Lite)', usd: { in: 0.3, cached: 0.03, out: 2.5 } },
 } as const
 export type ContestantId = keyof typeof CONTESTANTS
 
@@ -50,7 +51,7 @@ async function askPatiently(provider: string, model: string, prompt: string) {
   }
 }
 
-/** Both models answer the same prompt, through the same checks as the real chat, in random order. */
+/** Every model answers the same prompt, through the same checks as the real chat, in random order. */
 export async function compareReplies(message: string, lang: 'en' | 'hi'): Promise<TrialReply[]> {
   const prompt = buildPrompt([], [], message)
   const moment = momentOf(message)
@@ -74,5 +75,12 @@ export async function compareReplies(message: string, lang: 'en' | 'hi'): Promis
       return { id, name, text: '', ms: 0, usd: 0, error }
     }
   }))
-  return randomInt(2) ? replies : replies.reverse()
+  // Fisher-Yates: every order is equally likely, so position gives nothing away.
+  for (let i = replies.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1)
+    const moved = replies[i]
+    replies[i] = replies[j]
+    replies[j] = moved
+  }
+  return replies
 }

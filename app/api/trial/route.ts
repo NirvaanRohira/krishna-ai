@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   // Without the private key this route doesn't exist.
   if (!trialOpen(req.headers.get('x-trial-key'))) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  // Two paid calls each time, so a leaked link can't run up much of a bill.
+  // Several paid calls each time, so a leaked link can't run up much of a bill.
   const { allowed, retryAfterSec } = checkRateLimit('trial', { limit: 40, windowMs: 60 * 60_000 })
   if (!allowed) return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(retryAfterSec) } })
 

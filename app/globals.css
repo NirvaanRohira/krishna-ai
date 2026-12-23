@@ -1231,4 +1231,4 @@ button.verse-leaf__head { cursor: pointer; }
 .trial__pair { display: grid; gap: 24px; }
 .trial__pair .message-bubble { max-width: none; }
 .trial__reset { min-height: 40px; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-decoration: underline; cursor: pointer; }
-@media (min-width: 800px) { .trial__pair { grid-template-columns: 1fr 1fr; gap: 40px; } }
+@media (min-width: 800px) { .trial__pair { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; } }
