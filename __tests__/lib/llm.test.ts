@@ -226,7 +226,7 @@ describe('lib/llm — resilience after model retirements', () => {
     vi.stubEnv('LLM_FALLBACK', 'none')
     const mod = await import('@/lib/llm')
     const says = (...parts: (string | Error)[]) => (async function* () { for (const p of parts) { if (p instanceof Error) throw p; yield { choices: [{ delta: { content: p } }] } } })()
-    const read = async () => { let out = ''; for await (const c of mod.generateTextStream('hi', { models: ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'] })) out += c; return out }
+    const read = async () => { let out = ''; for await (const c of mod.generateTextStream('hi', { models: [{ provider: 'groq', model: 'openai/gpt-oss-120b' }, { provider: 'groq', model: 'qwen/qwen3.8-27b' }] })) out += c; return out }
     const busy = Object.assign(new Error('429'), { status: 429 })
 
     mockCreate.mockRejectedValueOnce(busy).mockResolvedValueOnce(says('Hello.'))
@@ -243,6 +243,54 @@ describe('lib/llm — resilience after model retirements', () => {
     expect(mockCreate).toHaveBeenCalledTimes(1)
     vi.stubEnv('LLM_FALLBACK', 'nvidia')
     vi.resetModules()
+  })
+
+  it('asks DeepSeek at US hosts first, and moves to Groq whatever goes wrong before the first word', async () => {
+    vi.resetModules()
+    vi.stubEnv('LLM_PROVIDER', 'groq')
+    vi.stubEnv('LLM_FALLBACK', 'none')
+    vi.stubEnv('OPENROUTER_API_KEY', 'or-key')
+    vi.useFakeTimers()
+    try {
+      const mod = await import('@/lib/llm')
+      const { modelsFor } = await import('@/lib/router')
+      const says = (...parts: (string | Error)[]) => (async function* () { for (const p of parts) { if (p instanceof Error) throw p; yield { choices: [{ delta: { content: p } }] } } })()
+      const silent = () => ({ [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => {}) }) })
+      const read = async () => { let out = ''; for await (const c of mod.generateTextStream('hi', { models: modelsFor({ lang: 'hi', kind: 'heart' }) })) out += c; return out }
+      const models = () => mockCreate.mock.calls.map((c) => c[0].model)
+
+      mockCreate.mockResolvedValueOnce(says('Hello.'))
+      expect(await read()).toBe('Hello.')
+      expect(models()).toEqual(['deepseek/deepseek-v4.1-flash-1214'])
+
+      // A refusal, an error inside the stream, an empty answer, a request that hangs, a stream that hangs.
+      const hangs = [() => mockCreate.mockReturnValueOnce(new Promise(() => {})), () => mockCreate.mockResolvedValueOnce(silent())]
+      for (const goWrong of [
+        () => mockCreate.mockRejectedValueOnce(Object.assign(new Error('no credit'), { status: 402 })),
+        () => mockCreate.mockResolvedValueOnce(says(new Error('Provider returned error'))),
+        () => mockCreate.mockResolvedValueOnce(says('')),
+        ...hangs,
+      ]) {
+        mockCreate.mockClear()
+        goWrong()
+        mockCreate.mockResolvedValueOnce(says('From Groq.'))
+        const reply = read()
+        await vi.advanceTimersByTimeAsync(hangs.includes(goWrong) ? 6_000 : 0)
+        expect(await reply).toBe('From Groq.')
+        expect(models()).toEqual(['deepseek/deepseek-v4.1-flash-1214', 'openai/gpt-oss-120b'])
+        expect(mockCreate.mock.calls[0][1].signal.aborted).toBe(true)
+      }
+
+      // Never a second voice in the middle of a reply.
+      mockCreate.mockClear().mockResolvedValueOnce(says('Half a', new Error('Provider returned error')))
+      await expect(read()).rejects.toThrow('Provider returned error')
+      expect(mockCreate).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+      vi.stubEnv('OPENROUTER_API_KEY', '')
+      vi.stubEnv('LLM_FALLBACK', 'nvidia')
+      vi.resetModules()
+    }
   })
 
   it('falls back to Gemini automatically when the primary model is retired (404)', async () => {

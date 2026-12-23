@@ -7,6 +7,8 @@ type ProviderConfig = {
   generationModel: string
   classifyModel: string
   headers?: Record<string, string>
+  /** Give up on this provider, and ask the next, if it has not begun to answer by then. */
+  firstWordMs?: number
   /** Extra request-body fields this provider understands (e.g. OpenRouter routing). */
   extraBody?: (model: string) => Record<string, unknown>
 }
@@ -15,6 +17,9 @@ type ProviderConfig = {
 // llama-3.1-8b-instant on 16 Aug 2026 and production chat broke). Prefer "-latest" aliases
 // where a provider offers them, keep every name overridable by env, and fall back to a
 // second provider automatically (see FALLBACK_PROVIDER).
+
+/** The US-only version of each host, cheapest first (openrouter.ai/api/v1/endpoints/zdr, 23 Dec 2026). */
+const DEEPSEEK_US_HOSTS = ['fireworks/us', 'baseten/us', 'together/us']
 
 const PROVIDERS: Record<string, ProviderConfig> = {
   groq: {
@@ -60,6 +65,20 @@ const PROVIDERS: Record<string, ProviderConfig> = {
       },
     }),
   },
+  // DeepSeek V4.1 Flash for people's own messages. DeepSeek's own service keeps data in China and may
+  // train on it, so this asks OpenRouter for these US hosts only, and only where they keep nothing
+  // ("zdr"). The privacy notice names all of them: change both together. Off until the key is set.
+  'deepseek-us': {
+    baseURL: 'https://openrouter.ai/api/v1',
+    apiKey: () => process.env.OPENROUTER_API_KEY!,
+    generationModel: 'deepseek/deepseek-v4.1-flash-1214',
+    classifyModel: 'deepseek/deepseek-v4.1-flash-1214',
+    firstWordMs: 6_000,
+    extraBody: () => ({
+      reasoning: { enabled: false },
+      provider: { only: DEEPSEEK_US_HOSTS, order: DEEPSEEK_US_HOSTS, zdr: true, data_collection: 'deny' },
+    }),
+  },
   gemini: {
     baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
     apiKey: () => process.env.GEMINI_API_KEY!,
@@ -91,7 +110,7 @@ const classifyProviderCfg = PROVIDERS[CLASSIFY_PROVIDER] ?? PROVIDERS.groq
 export const CLASSIFY_MODEL = process.env.LLM_CLASSIFY_MODEL || classifyProviderCfg.classifyModel
 const classifyFallbackCfg = FALLBACK_PROVIDER && FALLBACK_PROVIDER !== CLASSIFY_PROVIDER ? PROVIDERS[FALLBACK_PROVIDER] : undefined
 // Once per server start: names only, so the logs can prove who receives people's messages.
-console.log(`[llm] main=${ACTIVE_PROVIDER} safety=${CLASSIFY_PROVIDER} backup=${FALLBACK_PROVIDER ?? 'none'}`)
+console.log(`[llm] main=${ACTIVE_PROVIDER} deepseek-us=${process.env.OPENROUTER_API_KEY ? 'on' : 'off'} safety=${CLASSIFY_PROVIDER} backup=${FALLBACK_PROVIDER ?? 'none'}`)
 
 // Hard cap on every generated reply (cost DoS guard). A full reply with a scripture page is
 // ~450 tokens; reasoning models spend some of the budget thinking first.
@@ -151,16 +170,17 @@ function raceTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  * Wrap a chunk stream with an inactivity watchdog. Only stream CREATION is guarded by
  * raceTimeout; a provider that opens the stream then stalls mid-generation would hang
  * indefinitely. This races each pull against an idle timer and throws a timeout error
- * if no chunk arrives within `idleMs`.
+ * if no chunk arrives within `idleMs`, which is asked again before every chunk.
  */
 async function* withStreamIdleTimeout<T>(
   stream: AsyncIterable<T>,
-  idleMs: number
+  idleFor: () => number
 ): AsyncGenerator<T> {
   const iterator = stream[Symbol.asyncIterator]()
   try {
     while (true) {
       let timer: ReturnType<typeof setTimeout> | undefined
+      const idleMs = idleFor()
       const idle = new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           const err = Object.assign(
@@ -239,19 +259,27 @@ export async function generateText(prompt: string, opts: LLMOptions = {}): Promi
   })
 }
 
-type Attempt = { provider: string; cfg: ProviderConfig; client: () => OpenAI; model: string }
+export type Choice = { provider: string; model: string }
+type Attempt = Choice & { cfg: ProviderConfig; client: () => OpenAI }
 
-/** Who to ask, in order: the router's models at the main provider, then the backup provider. */
-function attempts(models: string[] | undefined): Attempt[] {
+const routed = new Map<string, OpenAI>()
+function clientFor(name: string): OpenAI {
+  if (name === ACTIVE_PROVIDER) return getClient()
+  if (!routed.has(name)) routed.set(name, makeClient(PROVIDERS[name]))
+  return routed.get(name)!
+}
+
+/** Who to ask, in order: the router's list, then the backup provider. */
+function attempts(models: Choice[] | undefined): Attempt[] {
   // The router's list is written for Groq, and a model set by hand in the environment wins over it.
-  const own = models?.length && ACTIVE_PROVIDER === 'groq' && !process.env.LLM_GENERATION_MODEL ? models : [GENERATION_MODEL]
+  const own = models?.length && ACTIVE_PROVIDER === 'groq' && !process.env.LLM_GENERATION_MODEL ? models : [{ provider: ACTIVE_PROVIDER, model: GENERATION_MODEL }]
   return [
-    ...own.map((model) => ({ provider: ACTIVE_PROVIDER, cfg: primary, client: getClient, model })),
+    ...own.map(({ provider, model }) => ({ provider, model, cfg: PROVIDERS[provider] ?? primary, client: () => clientFor(provider) })),
     ...(fallbackCfg ? [{ provider: FALLBACK_PROVIDER!, cfg: fallbackCfg, client: () => getFallbackClient()!, model: fallbackCfg.generationModel }] : []),
   ]
 }
 
-export async function* generateTextStream(prompt: string, opts: LLMOptions & { models?: string[] } = {}): AsyncGenerator<string> {
+export async function* generateTextStream(prompt: string, opts: LLMOptions & { models?: Choice[] } = {}): AsyncGenerator<string> {
   const messages = [{ role: 'user' as const, content: prompt }]
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_GEN
   const idleMs = opts.streamIdleMs ?? DEFAULT_STREAM_IDLE
@@ -260,25 +288,32 @@ export async function* generateTextStream(prompt: string, opts: LLMOptions & { m
   for (const [i, { provider, cfg, client, model }] of list.entries()) {
     const last = i === list.length - 1
     let yieldedAny = false
+    const hurryMs = last ? undefined : cfg.firstWordMs
+    const firstWordBy = Date.now() + (hurryMs ?? 0)
+    const giveUp = new AbortController()
     try {
       const stream = await raceTimeout(
         client().chat.completions.create(
           { model, messages, stream: true, max_tokens: MAX_OUTPUT_TOKENS, ...extra(cfg, model) } as OpenAI.ChatCompletionCreateParamsStreaming,
           // With another model waiting, don't sit out a rate limit: move on at once.
-          last ? undefined : { maxRetries: 0 },
+          { signal: giveUp.signal, ...(last ? {} : { maxRetries: 0 }) },
         ),
-        timeoutMs
+        hurryMs ?? timeoutMs
       )
       // Watchdog the consumption too: a stream that opens then stalls mid-generation
       // would otherwise hang forever. The idle-timeout error is tagged isTimeout, so
-      // shouldFallback() returns false for it — a stall surfaces rather than re-racing.
-      for await (const chunk of withStreamIdleTimeout(stream, idleMs)) {
+      // shouldFallback() returns false for it: a stall surfaces rather than re-racing, except
+      // where the provider has a deadline for its first word.
+      const idleFor = () => (hurryMs && !yieldedAny ? Math.max(1, firstWordBy - Date.now()) : idleMs)
+      for await (const chunk of withStreamIdleTimeout(stream, idleFor)) {
         const text = chunk.choices[0]?.delta?.content ?? ''
         if (text) { yieldedAny = true; yield text }
       }
+      if (!yieldedAny && !last) throw Object.assign(new Error('the model answered with nothing'), { status: 502 })
       return
     } catch (err) {
-      if (yieldedAny || last || !shouldFallback(err)) throw err
+      giveUp.abort() // stop paying for an answer nobody will read
+      if (yieldedAny || last || !(hurryMs || shouldFallback(err))) throw err
       console.warn('[llm] stream failed on', provider, model, '(', errorCode(err), ') — trying', list[i + 1].model)
     }
   }

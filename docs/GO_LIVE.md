@@ -98,11 +98,12 @@ Vercel → Project → Settings → Environment Variables (Production). Variable
 | `TTS_PROVIDER` / `TTS_FALLBACK` | `google` (default) / optional `sarvam` backup — Indian voices |
 | `GOOGLE_TTS_API_KEY` | a GCP key with Cloud Text-to-Speech enabled (paid from credits) |
 | `EMBED_KEY` | scripture search by meaning (`docs/RUNBOOK.md` §7a); already set in production |
+| `OPENROUTER_API_KEY` | makes DeepSeek V4.1 Flash write Kanha's replies, at US hosts that keep nothing (`docs/RUNBOOK.md` §7 for the account settings) |
 | `ALERT_WEBHOOK_URL` | a Slack or Google Chat incoming-webhook URL, for spend alerts |
 | `SPEND_ALERT_USD_PER_DAY` | e.g. `10` |
 | `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` | from a free sentry.io project (error alerts) |
 
-**Leave for later:** `OPENROUTER_API_KEY` and `LLM_PROVIDER=openrouter` (after you run the model eval); `SHOW_VERSE_TEXT=true` (only after the corpus licence is settled).
+**Leave for later:** `SHOW_VERSE_TEXT=true` (only after the corpus licence is settled).
 
 **Delete:** every `ANAM_*` variable (no longer used).
 

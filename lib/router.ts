@@ -1,3 +1,4 @@
+import type { Choice } from '@/lib/llm'
 import type { Lang } from '@/lib/language'
 import type { Kind } from '@/lib/scripture/understand'
 
@@ -9,20 +10,22 @@ import type { Kind } from '@/lib/scripture/understand'
 // know for free (language, and the kind from lib/scripture/understand.ts) and the ranking comes
 // from our own blind trial (docs/REPLY_STYLE.md).
 //
-// Every model listed must run at a host the privacy notice already names: today that is Groq.
+// Every host listed must be named in the privacy notice (app/privacy/page.tsx).
 
-const GPT_OSS = 'openai/gpt-oss-120b'
+// Best and cheapest writer in the trial, most of all in Hindi and Hinglish. Used once
+// OPENROUTER_API_KEY is set, and only at US hosts that keep nothing (lib/llm.ts).
+const DEEPSEEK: Choice = { provider: 'deepseek-us', model: 'deepseek/deepseek-v4.1-flash-1214' }
+const GPT_OSS: Choice = { provider: 'groq', model: 'openai/gpt-oss-120b' }
 // "Preview" at Groq: it can disappear at short notice, so it must never stand alone.
-const QWEN = 'qwen/qwen3.8-27b'
+const QWEN: Choice = { provider: 'groq', model: 'qwen/qwen3.8-27b' }
 
-// 23 Dec 2026, 15 made-up messages: the order is the same for every kind of message, because at Groq
-// nothing beats GPT-OSS at any of them. Qwen is no better in English, writes broken Hindi and
-// Hinglish, and costs about three times as much, so it only steps in when GPT-OSS is busy or down.
-// DeepSeek V4.1 Flash wrote best and cheapest in the trial; it needs a host and a privacy decision first.
+// 23 Dec 2026, 19 made-up messages: the order is the same for every kind of message, because the same
+// model won at all of them. Of the two at Groq, Qwen is no better in English, writes broken Hindi and
+// Hinglish, and costs about three times as much, so it goes last.
 
 export type Route = { lang: Lang; kind: Kind }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function modelsFor(route: Route): string[] {
-  return [GPT_OSS, QWEN]
+export function modelsFor(route: Route): Choice[] {
+  return [...(process.env.OPENROUTER_API_KEY ? [DEEPSEEK] : []), GPT_OSS, QWEN]
 }

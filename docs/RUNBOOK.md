@@ -151,7 +151,8 @@ Keep secrets in the hosting platform's secret store (Vercel env or GCP Secret Ma
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | no (public by design) | client and server DB access under RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | **yes — highest** | account deletion and cron jobs only |
-| `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `NVIDIA_API_KEY` | yes | LLMs and embeddings |
+| `GROQ_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `NVIDIA_API_KEY` | yes | LLMs. The DeepSeek key is for the private trial only |
+| `OPENROUTER_API_KEY` | yes | **switches on DeepSeek V4.1 Flash as Kanha's writer** (US hosts only, nothing kept). In the OpenRouter account: privacy settings on "ZDR only", input/output logging off, and a credit limit on the key. Redeploy after adding it; the log then says `[llm] ... deepseek-us=on`. Delete it and redeploy to go back to Groq |
 | `LLM_PROVIDER`, `LLM_GENERATION_MODEL`, `LLM_FALLBACK`, `OPENROUTER_PROVIDERS` | no | model choice and routing |
 | `GEMINI_USER_DATA` | no | `on` lets people's own words go to the Gemini API: backup replies and safety check, backup transcription. **Unset (paused) since 23 Dec 2026** because the Google project is on the unpaid tier, where Google may use and read what it receives. Set it to `on` in production, then redeploy, only after billing is on for that project. While paused, a busy Groq means "try again in a minute" |
 | `EMBED_KEY` | yes | lets our server call the `embed` function for scripture search (see 7a). Without it, search is by keyword only |

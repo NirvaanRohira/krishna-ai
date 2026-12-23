@@ -114,7 +114,7 @@ Status key: ✅ done in repo · 🟡 partial · ❌ not done. Statuses are as of
 - **Rights**: access (✅ `/api/account/export`), erasure (✅ `/api/account/delete`), correction (✅ "What Kanha remembers" view + clear on `/account`) and a grievance officer (🟡 placeholder in `lib/legal.ts`).
 - **Retention**: conversations auto-deleted after 12 months (`purge_old_data`, daily job); stated in the privacy notice. ✅
 - **Breach**: notify the Data Protection Board **and** affected users. Under the **CERT-In directions (2022)**, report cyber incidents within **6 hours** and keep logs for 180 days. ✅ runbook in `docs/RUNBOOK.md` §6
-- **Processors**: a data-processing agreement with every provider (Supabase, Google, Groq, TTS). Know which country each stores data in. ❌
+- **Processors**: a data-processing agreement with every provider (Supabase, Google, Groq, TTS, and OpenRouter with its hosts Fireworks, Baseten and Together). They are named in the privacy notice since 23 Dec 2026. Know which country each stores data in. ❌
 - **Encryption**: TLS everywhere ✅, encryption at rest (Supabase/GCP default ✅). Consider column encryption for `life_context` and message content. ❌
 
 **IT Act / IT Rules 2021 (+ synthetic-media amendments)**: publish terms and privacy notice (🟡 drafts at `/terms` and `/privacy`), name a grievance officer, and meet complaint and takedown timelines. **Label AI-generated audio and visuals clearly**: the avatar shows "AI depiction · not divine" ✅. Keep a record of what was generated, so you have proof it was AI.

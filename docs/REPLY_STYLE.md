@@ -119,7 +119,8 @@ BEST-Route (github.com/microsoft/best-route-llm, MIT); their code is a research 
 and needs a GPU server to run it, so only the idea is used. Groq's free limits are per model, so a second
 model also adds free capacity. Every model listed must run at a host the privacy notice names.
 
-Today the order is the same for every message (GPT-OSS 120B, then Qwen 3.8 27B). What 15 made-up messages
+Today the order is the same for every message: DeepSeek V4.1 Flash once `OPENROUTER_API_KEY` is set, then
+GPT-OSS 120B, then Qwen 3.8 27B. DeepSeek has 6 seconds to begin before Groq takes over. What made-up messages
 showed on 23 Dec 2026, read by one reviewer, so treat it as a first look and not a score:
 
 | Model | Speed | $ per 1,000 replies | Writing |
@@ -130,8 +131,10 @@ showed on 23 Dec 2026, read by one reviewer, so treat it as a first look and not
 | DeepSeek V4 Pro | 1.3-3.6s | 0.5-2.0 | close to Flash, slower and dearer |
 | Gemini 3.5 Flash-Lite | 1.4-6.0s | 0.9-1.3 | lively, sometimes invents facts about the person |
 
-DeepSeek's own service stores data in China and may train on it, so people's messages must not go there. The
-model is also sold by US hosts; using one means naming it in the privacy notice first.
+DeepSeek's own service stores data in China and may train on it, so people's messages must not go there; only
+the private trial uses it, and only until the key is set. People's messages go through OpenRouter to the US-only
+services of Fireworks, Baseten or Together, with storage refused on every request (`deepseek-us` in
+`lib/llm.ts`). The hosts are named in the privacy notice: change both together.
 
 ## Changing it
 

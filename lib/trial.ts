@@ -17,9 +17,11 @@ import { log } from '@/lib/log'
  * Gemma 4 31B on the Gemini API (2 answers of 7, over 20s each), Gemini Helium (too slow and costly).
  */
 export const CONTESTANTS = {
-  current: { provider: 'groq', model: 'openai/gpt-oss-120b', body: { reasoning_effort: 'low' }, name: 'Current (gpt-oss-120b)', usd: { in: 0.33, cached: 0.17, out: 0.71 } },
+  current: { provider: 'groq', model: 'openai/gpt-oss-120b', body: { reasoning_effort: 'low' }, name: 'GPT-OSS 120B (on Groq)', usd: { in: 0.33, cached: 0.17, out: 0.71 } },
   qwen: { provider: 'groq', model: 'qwen/qwen3.8-27b', body: { reasoning_effort: 'none' }, name: 'Qwen 3.8 27B (on Groq)', usd: { in: 0.8, cached: 0.8, out: 4 } },
   dsflash: { provider: 'deepseek', model: 'deepseek-flash', body: { thinking: { type: 'disabled' } }, name: 'DeepSeek V4.1 Flash', usd: { in: 0.15, cached: 0.003, out: 0.6 } },
+  // The same model exactly as people get it: US hosts only. Takes the place of `dsflash` once it is on.
+  dsus: { provider: 'deepseek-us', model: 'deepseek/deepseek-v4.1-flash-1214', body: {}, name: 'DeepSeek V4.1 Flash (US host)', usd: { in: 0.1875, cached: 0.00375, out: 0.75 } },
   dspro: { provider: 'deepseek', model: 'deepseek-v4-pro', body: { thinking: { type: 'disabled' } }, name: 'DeepSeek V4 Pro', usd: { in: 0.66, cached: 0.022, out: 1.98 } },
   lite: { provider: 'gemini', model: 'gemini-3.5-flash-lite', body: { reasoning_effort: 'minimal' }, name: 'Gemini (3.5 Flash-Lite)', usd: { in: 0.3, cached: 0.03, out: 2.5 } },
 } as const satisfies Record<string, Contestant>
@@ -66,7 +68,9 @@ async function askPatiently({ provider, model, body }: Contestant, prompt: strin
 export async function compareReplies(message: string, lang: 'en' | 'hi', passages: Passage[]): Promise<TrialReply[]> {
   const prompt = buildPrompt(passages, [], message)
   const moment = momentOf(message)
-  const replies = await Promise.all((Object.keys(CONTESTANTS) as ContestantId[]).map(async (id): Promise<TrialReply> => {
+  const skip: ContestantId = process.env.OPENROUTER_API_KEY ? 'dsflash' : 'dsus'
+  const ids = (Object.keys(CONTESTANTS) as ContestantId[]).filter((id) => id !== skip)
+  const replies = await Promise.all(ids.map(async (id): Promise<TrialReply> => {
     const { model, name, usd } = CONTESTANTS[id]
     try {
       const r = await askPatiently(CONTESTANTS[id], prompt)
