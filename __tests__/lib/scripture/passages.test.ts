@@ -12,6 +12,7 @@ describe('references', () => {
     const all = parseScripture(readdirSync(dir).filter((f) => f.endsWith('.txt')).map((f) => readFileSync(`${dir}/${f}`, 'utf8'))).flatMap((s) => s.children)
     expect(all.length).toBeGreaterThan(1300)
     for (const c of all) {
+      if (c.source === 'mahabharata' || c.source === 'tradition') continue // told from no single verse, so never on a leaf
       const passage = p(c.source, displayRef(c.source, c.ref))
       expect(findPassage(promptRef(passage), [passage]), promptRef(passage)).toBe(passage)
       const canonical = canonicalRef(passage)

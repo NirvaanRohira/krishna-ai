@@ -23,6 +23,9 @@ const QWEN: Choice = { provider: 'groq', model: 'qwen/qwen3.8-27b' }
 // model won at all of them. Of the two at Groq, Qwen is no better in English, writes broken Hindi and
 // Hinglish, and costs about three times as much, so it goes last.
 
+/** Who checks replies afterwards: not the model that wrote them first, so it doesn't mark its own work. */
+export const reviewers = (): Choice[] => [GPT_OSS, ...(process.env.OPENROUTER_API_KEY ? [DEEPSEEK] : [])]
+
 export type Route = { lang: Lang; kind: Kind }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

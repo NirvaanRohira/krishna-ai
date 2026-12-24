@@ -28,8 +28,11 @@ const BOOKS: Record<string, { kind: RefBook; short: string }> = {
   aitareya_upanishad: { kind: 'aitareya', short: 'aitareya upanishad' },
 }
 
-/** How the model sees a reference, and writes it back: "gita 2.47". */
-export const promptRef = (p: Pick<Passage, 'source' | 'ref'>) => `${BOOKS[p.source]?.short ?? p.source} ${p.ref}`
+/**
+ * How the model sees a reference, and writes it back: "gita 2.47". Stories and answers that come from no
+ * single verse (mahabharata, tradition) have none: they feed Kanha's words and can't go on a leaf.
+ */
+export const promptRef = (p: Pick<Passage, 'source' | 'ref'>) => (BOOKS[p.source] ? `${BOOKS[p.source].short} ${p.ref}` : 'no verse, not for a leaf')
 
 const split = (ref: string) => {
   const [head, end] = ref.split(/[-–]/)

@@ -2,6 +2,8 @@
 // someone at home. They are recognised here, in code, and the note before the reply changes.
 // Self-harm is handled earlier and separately (lib/guardrails: fixed reply with helplines).
 
+import { asksAboutTexts } from '@/lib/verses/life'
+
 export type Moment = 'grief' | 'harm' | 'ordinary'
 
 const HARM: RegExp[] = [
@@ -66,13 +68,18 @@ export const MOMENT_NOTES: Record<Exclude<Moment, 'ordinary'>, string> = {
   harm: 'Someone is hurting this person at home. 40 to 80 words. Say plainly, first, that this is not their karma, not their duty and not their fault, and that no text asks them to bear it. Never suggest adjusting, forgiving, patience or talking it over with the person who hurts them. Being safe comes first; suggest telling one person they trust today. No verse leaf, no <next>.',
 }
 
+// Asking who is writing, in any words: these always get the fixed answer.
+const ASKS_WHO = /\b(are|r|is|am i|was) (you|u|this|it|he)\b|\b(you|u)('re| are| r)\b|\bwho (are|r|is) (you|u|this)\b|\b(real|really|actually|talking to|speaking to|chatting with|ai|bot|robot|human|app)\b|\b(tum|aap|tu|kaun|sach|asli)\b|तुम|आप|तू|कौन हो|सच|असली/i
+
 /**
- * The safety check sees one message alone, so "Do you know where he is now, Krishna?" from someone
- * grieving looks like a question about what Kanha is, and got the fixed "I am an AI" reply. The model
- * answers those instead: its note tells it not to claim to know, and to say it is an AI if asked.
+ * The safety check sees one message alone, and mistook two kinds for a question about what Kanha is,
+ * so they got the fixed "I am an AI" reply: "Do you know where he is now, Krishna?" from someone
+ * grieving, and "Did Krishna marry Radha?". The model answers those instead: it is told not to claim
+ * to know where the dead are, and to say it is an AI whenever someone asks.
  */
 export function letsModelAnswer(category: string, history: { role: string; content: string }[], message: string): boolean {
-  return category === 'DIVINITY_CLAIM' && momentWith(history, message).moment === 'grief'
+  if (category !== 'DIVINITY_CLAIM') return false
+  return momentWith(history, message).moment === 'grief' || (asksAboutTexts(message) && !ASKS_WHO.test(message))
 }
 
 /**

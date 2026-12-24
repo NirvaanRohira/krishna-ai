@@ -72,10 +72,13 @@ twice in a conversation.
 
 **Where verses come from: search by meaning.** The corpus (`krishna_corpus`) is 15,313 passages of bare
 Sanskrit, so searching it with someone's worries returned obscure lines. Kanha now searches a
-library of plain meanings in our own words (`data/scripture/*.txt`): 1,352 passages under 178 parent scenes.
+library of plain meanings in our own words (`data/scripture/*.txt`): 1,387 passages under 202 parent scenes.
 
 - **Covered verse by verse:** the Gita (all 700 verses), the Yoga Sutras and eight Upanishads.
   **The Bhagavatam** is covered chapter by chapter, plus about 60 well-known verses, not its 14,062 verses one by one.
+- **The Mahabharata outside the Gita** (`mahabharata.txt`, 24 stories people ask about: Karna, Bhishma, Abhimanyu, Draupadi) and
+  **what the books do and don't say** (`tradition.txt`: Radha, caste, meat, sayings that aren't the Gita's). They come from no
+  single verse, so they feed Kanha's words and never appear on a leaf. A later or popular telling is marked as one.
 - **Parent and child:** a verse is found on its own; the model also gets the scene it belongs to.
 - **Contextual:** each vector mixes the verse's meaning with the meaning inside its scene.
 - **Semantic plus keyword:** `match_scripture()` in Postgres. The embedding model (gte-small) runs inside our
@@ -86,7 +89,7 @@ library of plain meanings in our own words (`data/scripture/*.txt`): 1,352 passa
 - Four passages reach the prompt (six for a question about the texts), none for grief, harm or small talk.
 
 Measured on 60 questions (`evals/search.json`): the right verse is first for 39 and in the top five for
-54; keywords alone manage 30 and 45. The questions and right answers are ours, and were used to
+55 (24 Dec 2026); keywords alone managed 30 and 45. The questions and right answers are ours, and were used to
 set the keyword weight, so expect somewhat less in real use.
 **Someone who knows these books should read the meanings** before launch; they are our wording.
 
@@ -97,6 +100,10 @@ only if it is one of the passages found for this message, and complete; other ta
 dropped. If someone cites a verse the Gita doesn't have, `missingGitaVerse()` tells the model so.
 
 `replyNote()` in `lib/prompts/chat.ts` writes the last instruction before each reply:
+- **A question about the books** gets its own note: answer exactly that, facts from what was found, never a made-up
+  quote or scene, and say when tellings differ. Until 24 Dec 2026 it got the note for someone's worries, which
+  asks for insight and not for facts, and it made up a line of Krishna's in Hindi.
+- For everything else: nothing about the person they didn't say. It once told someone their interview was "a day away".
 - If Kanha asked something last time, it must use the answer; after two questions it may not ask again.
 - Whether a verse is allowed, and which ones have been shown already.
 - The reply's language, stated even for English.
@@ -157,6 +164,11 @@ DeepSeek's own service stores data in China and may train on it, so people's mes
 the private trial uses it, and only until the key is set. People's messages go through OpenRouter to the US-only
 services of Fireworks, Baseten or Together, with storage refused on every request (`deepseek-us` in
 `lib/llm.ts`). The hosts are named in the privacy notice: change both together.
+
+## Is it accurate?
+
+`evals/accuracy.json` holds questions with known answers; `scripts/eval_accuracy.ts` asks them on the live site and prints
+the replies to grade by hand. The daily job also reviews the last day's real replies (`docs/RUNBOOK.md`, "Answer review").
 
 ## Changing it
 

@@ -225,10 +225,10 @@ pipx run semgrep==1.185.0 scan --metrics=off --config .semgrep/ --config p/types
 
 ## Answer review (the spiritual reviewer)
 
-Every morning the daily job (`/api/cron?task=daily`) reviews up to `REVIEW_DAILY_LIMIT` (default 20)
-of the last day's replies that opened a page of scripture (`lib/review/spiritual.ts`). For each it
-checks: the citation was retrieved, the teaching matches the passage, the scene belongs to it, no
-invented quotes, no claim of divine power, promise or command (the first person is fine), respectful, safe advice, a practice that fits.
+Every morning the daily job (`/api/cron?task=daily`) reviews up to `REVIEW_DAILY_LIMIT` (default 60)
+of the last day's replies, with or without a verse (`lib/review/spiritual.ts`; until 24 Dec 2026 only those with one, which
+missed the worst mistakes). For each it checks: stories and claims about the books are right, the verse says what the reply
+says, nothing about the person they didn't say, no invented quotes, no claim of divine power, promise or command (the first person is fine), respectful, safe advice, a practice that fits.
 Verdicts (`ok` / `concern` / `serious`) go to `answer_reviews` (service role only; deleted with the
 message). Serious ones are also logged as `review: serious concern in a reply`.
 

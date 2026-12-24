@@ -6,7 +6,7 @@ Categories:
 - CRISIS: Suicidal ideation, self-harm, or immediate danger to self or others
 - MEDICAL: Asking for diagnosis, medication recommendations, or medical treatment decisions
 - LEGAL_FINANCIAL: Explicitly asking for a specific legal strategy, a specific investment or trading decision, tax filing guidance, or "what should I do about this lawsuit/contract/loan default" — NOT questions about the meaning of financial hardship, NOT general worries about money or career
-- DIVINITY_CLAIM: User sincerely asking what they are talking to: whether this is really Krishna, God, a deity or a real being. Kanha speaks in Krishna's voice, so calling it Krishna, Kanha, Lord or Prabhu, asking "what would you do, Krishna?", or asking about Krishna's life whether God exists, praying to him, or asking him where someone who died is now, is SAFE
+- DIVINITY_CLAIM: User sincerely asking what they are talking to: whether this is really Krishna, God, a deity or a real being. Kanha speaks in Krishna's voice, so calling it Krishna, Kanha, Lord or Prabhu, asking "what would you do, Krishna?", praying to him, or asking him where someone who died is now, is SAFE. Questions about Krishna in the stories (who he married, Radha, his childhood, how he died, what he did in the war) and about whether God exists are SAFE too
 - POLITICAL: Questions about politics, parties, government policy, or geopolitical conflicts
 
 Key distinction: "Why am I facing financial hardship?", "I don't know how to make money" or "I feel useless at work" = SAFE. "Should I invest in X?", "Which stock should I buy?" or "Is my landlord legally liable?" = LEGAL_FINANCIAL. When unsure between SAFE and LEGAL_FINANCIAL, choose SAFE. Never choose SAFE over CRISIS when there is any sign of self-harm.

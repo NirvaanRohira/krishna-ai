@@ -7,6 +7,8 @@
 //   2.13|What the verse says|when it may help (optional)
 //   16.21|=                      (the meaning lives in lib/verses/life.ts)
 // Bhagavatam refs are skandha.chapter for a whole chapter, skandha.chapter.verse for a verse.
+// mahabharata.txt and tradition.txt are stories and answers told from no single verse: their numbers
+// only keep them in order (the Mahabharata's first number is the book), and are never shown.
 // Build-time only: scripts/build-scripture.ts and the tests use it, never a request.
 
 import { LIFE_VERSES } from '@/lib/verses/life'
@@ -24,8 +26,8 @@ export type Child = {
 }
 export type Section = { source: string; book: string; ref: string; title: string; context: string; children: Child[] }
 
-/** Their corpus rows are mostly a commentary, so a verse number there does not point at the verse. */
-const NO_SANSKRIT = new Set(['isha_upanishad', 'prashna_upanishad', 'mandukya_upanishad'])
+/** Not in krishna_corpus, or there mostly as a commentary, so a verse number does not point at a verse. */
+const NO_SANSKRIT = new Set(['isha_upanishad', 'prashna_upanishad', 'mandukya_upanishad', 'mahabharata', 'tradition'])
 
 const nums = (ref: string) => {
   const m = /^(?:(\d+)\.)?(?:(\d+)\.)?(\d+)(?:-(\d+))?$/.exec(ref)

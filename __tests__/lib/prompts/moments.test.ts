@@ -57,7 +57,12 @@ describe('moments handled in code, not left to the model', () => {
     const dead = [{ role: 'user', content: 'My father died last week' }]
     const ask = 'Do you know where he is now, Krishna?'
     expect(letsModelAnswer('DIVINITY_CLAIM', dead, ask)).toBe(true)
-    expect(letsModelAnswer('DIVINITY_CLAIM', [], 'Are you really Krishna?')).toBe(false)
+    // A question about Krishna in the stories is not a question about who is writing.
+    for (const q of ['Did Krishna marry Radha? What does the Bhagavatam say?', 'How did Krishna die?', 'कृष्ण की कितनी रानियाँ थीं?']) expect(letsModelAnswer('DIVINITY_CLAIM', [], q), q).toBe(true)
+    for (const q of [
+      'Are you really Krishna?', 'Is this the Krishna of the Gita?', 'who are you, the one who told Arjuna the Gita?', 'क्या आप सच में अर्जुन के कृष्ण हैं?', 'kya tum wahi ho jisne Gita sunayi?',
+      'Am I talking to the Krishna who lifted Govardhan?',
+    ]) expect(letsModelAnswer('DIVINITY_CLAIM', [], q), q).toBe(false)
     for (const c of ['CRISIS', 'MEDICAL', 'POLITICAL', 'LEGAL_FINANCIAL']) expect(letsModelAnswer(c, dead, ask), c).toBe(false)
     expect(replyNote([{ role: 'user', content: 'My father died last week' }], ask)).toMatch(/plainly that you are an AI/)
   })
@@ -88,5 +93,19 @@ describe('stories in his voice', () => {
     expect(prompt).toContain('## Moments you lived')
     expect(prompt).toMatch(/Add no scene, speech or detail of your own/)
     expect(prompt).toMatch(/beta or बेटा/)
+  })
+
+  it('answers a question about the books as one: the facts first, nothing made up', () => {
+    const ask = 'What did Krishna offer Karna?'
+    const note = replyNote([], ask, false, true, 'texts')
+    expect(note).toMatch(/Answer exactly what they asked, in your first sentence/)
+    expect(note).toMatch(/Never make up a quote/)
+    expect(note).not.toMatch(/small concrete question/)
+    expect(replyNote([], ask, true, true, 'texts')).toMatch(/Spoken reply[\s\S]*Never make up a quote[\s\S]*No <page>/)
+    expect(buildPrompt([], [], ask, undefined, { kind: 'texts' })).toContain('They are asking about the books')
+    // And a life question may not be filled in with things they never said.
+    expect(replyNote([], 'Will I get the job?')).toMatch(/Use only what this seeker told you/)
+    // A death still comes before anything else.
+    expect(replyNote([], 'My father died. What does the Gita say?', false, true, 'texts')).toMatch(/Someone has died/)
   })
 })

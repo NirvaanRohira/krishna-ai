@@ -64,6 +64,13 @@ describe('/api/trial', () => {
     expect(usd.lite).toBeCloseTo(0.00055, 6)
   })
 
+  it('asks a single model when told to, and says what was found', async () => {
+    const out = await (await post({ message: 'My brother insulted my wife', only: 'current' })).json()
+    expect(out.replies.map((r: { id: string }) => r.id)).toEqual(['current'])
+    expect(out.found).toEqual(['bhagavad_gita 2.62'])
+    for (const only of ['gpt-9', 'toString', 5]) expect((await post({ message: 'hi', only })).status).toBe(400)
+  })
+
   it('takes the earlier turns of a made-up conversation, and refuses a badly formed one', async () => {
     const history = [{ role: 'user', content: 'I feel like a failure' }, { role: 'assistant', content: 'What do you do for work?' }]
     expect((await post({ message: 'I teach', history })).status).toBe(200)

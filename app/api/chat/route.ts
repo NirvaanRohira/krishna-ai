@@ -173,7 +173,7 @@ export async function POST(req: Request) {
       }
       await send(sseChunk({ t: 's', id: sessionId, src: [] }))
       const gate = new ReplyGate(passages, voice || momentWith(recentHistory, message).moment !== 'ordinary')
-      await write(gate, buildPrompt(passages, recentHistory, message, systemPrompt, { voice }), { lang: msgLang, kind })
+      await write(gate, buildPrompt(passages, recentHistory, message, systemPrompt, { voice, kind }), { lang: msgLang, kind })
       await say(gate.end())
 
       // Finish: helplines if needed, the verse it carries, and one atomic save. Only the verse shown

@@ -6,7 +6,7 @@ import { detectLanguage } from '@/lib/language'
 import { checkRateLimit } from '@/lib/rateLimit'
 import { passagesFor } from '@/lib/scripture/search'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
-import { compareReplies, trialOpen } from '@/lib/trial'
+import { compareReplies, CONTESTANTS, trialOpen, type ContestantId } from '@/lib/trial'
 
 export const maxDuration = 60
 
@@ -33,13 +33,15 @@ export async function POST(req: Request) {
   // Without the private key this route doesn't exist.
   if (!trialOpen(req.headers.get('x-trial-key'))) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  // Several paid calls each time, so a leaked link can't run up much of a bill.
-  const { allowed, retryAfterSec } = checkRateLimit('trial', { limit: 40, windowMs: 60 * 60_000 })
-  if (!allowed) return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(retryAfterSec) } })
-
-  const body = await req.json().catch(() => null) as { message?: unknown; history?: unknown } | null
+  const body = await req.json().catch(() => null) as { message?: unknown; history?: unknown; only?: unknown } | null
   const message = typeof body?.message === 'string' ? body.message.trim() : ''
   const history = parseHistory(body?.history)
+  // The accuracy check (scripts/eval_accuracy.ts) asks one model and wants to see what was found.
+  const only = body?.only as ContestantId | undefined
+  if (only !== undefined && !Object.hasOwn(CONTESTANTS, String(only))) return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
+  // Paid calls each time (one model costs far less than all), so a leaked link can't run up much of a bill.
+  const { allowed, retryAfterSec } = checkRateLimit(only ? 'trial-one' : 'trial', { limit: only ? 120 : 40, windowMs: 60 * 60_000 })
+  if (!allowed) return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(retryAfterSec) } })
   if (!message || message.length > MAX_CHARS || !history) return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
 
   const lang = detectLanguage(message) === 'hi' ? 'hi' : 'en'
@@ -48,6 +50,7 @@ export async function POST(req: Request) {
   // The real chat doesn't ask a model here either.
   if (fixed !== undefined) return NextResponse.json({ fixed }, noStore)
 
-  const { passages } = await passagesFor(await createServerSupabaseClient(), message, history)
-  return NextResponse.json({ replies: await compareReplies(message, lang, passages, history) }, noStore)
+  const { kind, passages } = await passagesFor(await createServerSupabaseClient(), message, history)
+  const replies = await compareReplies(message, lang, passages, history, kind, only)
+  return NextResponse.json({ replies, ...(only ? { kind, found: passages.map((p) => `${p.source} ${p.ref}`) } : {}) }, noStore)
 }

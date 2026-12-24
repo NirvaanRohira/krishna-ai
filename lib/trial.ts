@@ -4,6 +4,7 @@ import { buildPrompt } from '@/lib/prompts/chat'
 import { harmHelpline, momentOf, momentWith } from '@/lib/prompts/moments'
 import { ReplyGate } from '@/lib/reply-gate'
 import type { Passage } from '@/lib/scripture/passages'
+import type { Kind } from '@/lib/scripture/understand'
 import { log } from '@/lib/log'
 
 // A blind comparison of models writing the same Kanha reply (docs/REPLY_STYLE.md).
@@ -64,13 +65,13 @@ async function askPatiently({ provider, model, body }: Contestant, prompt: strin
   }
 }
 
-/** Every model answers the same prompt, through the same checks as the real chat, in random order. */
-export async function compareReplies(message: string, lang: 'en' | 'hi', passages: Passage[], history: { role: 'user' | 'assistant'; content: string }[] = []): Promise<TrialReply[]> {
-  const prompt = buildPrompt(passages, history, message)
+/** Every model (or `only` one) answers the same prompt, through the same checks as the real chat, in random order. */
+export async function compareReplies(message: string, lang: 'en' | 'hi', passages: Passage[], history: { role: 'user' | 'assistant'; content: string }[] = [], kind?: Kind, only?: ContestantId): Promise<TrialReply[]> {
+  const prompt = buildPrompt(passages, history, message, undefined, { kind })
   const moment = momentOf(message)
   const quiet = momentWith(history, message).moment !== 'ordinary'
   const skip: ContestantId = process.env.OPENROUTER_API_KEY ? 'dsflash' : 'dsus'
-  const ids = (Object.keys(CONTESTANTS) as ContestantId[]).filter((id) => id !== skip)
+  const ids = (Object.keys(CONTESTANTS) as ContestantId[]).filter((id) => (only ? id === only : id !== skip))
   const replies = await Promise.all(ids.map(async (id): Promise<TrialReply> => {
     const { model, name, usd } = CONTESTANTS[id]
     try {

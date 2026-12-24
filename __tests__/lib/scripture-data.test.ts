@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { parseScripture, displayRef } from '@/lib/scripture/parse'
+import { findPassage, promptRef } from '@/lib/scripture/passages'
 
 const dir = 'data/scripture'
 const sections = parseScripture(readdirSync(dir).filter((f) => f.endsWith('.txt')).sort().map((f) => readFileSync(`${dir}/${f}`, 'utf8')))
@@ -67,6 +68,21 @@ describe('the scripture data', () => {
     expect(displayRef('katha_upanishad', '4.1')).toBe('2.1.1')
     expect(displayRef('katha_upanishad', '3.3-4')).toBe('1.3.3-4')
     expect(displayRef('bhagavad_gita', '2.47')).toBe('2.47')
+  })
+  it('keeps stories that come from no single verse out of the leaf', () => {
+    const stories = all.filter((c) => c.source === 'mahabharata' || c.source === 'tradition')
+    expect(stories.length).toBeGreaterThan(30)
+    for (const c of stories) {
+      expect(c.chapter, c.ref).toBeNull()
+      const p = { source: c.source, ref: c.ref }
+      expect(promptRef(p)).toBe('no verse, not for a leaf')
+      for (const ref of [`${c.source} ${c.ref}`, `gita ${c.ref}`, `bhagavatam ${c.ref}`]) expect(findPassage(ref, [p])).toBeUndefined()
+    }
+  })
+  it('points only at Gita verses that exist', () => {
+    for (const c of all) for (const [, ch, v] of c.meaning.matchAll(/\((\d+)\.(\d+)/g)) {
+      if (c.source === 'tradition' && !c.meaning.includes('Bhagavatam')) expect(Number(v), `${c.ref}: ${ch}.${v}`).toBeLessThanOrEqual(GITA[Number(ch) - 1])
+    }
   })
   it('does not repeat rankings by birth', () => {
     expect(all.some((c) => /sinful womb|lower caste/i.test(c.meaning))).toBe(false)
