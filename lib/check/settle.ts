@@ -66,12 +66,14 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
   const kind = opts.kind ?? 'heart'
   const done = (text: string, tries: number, how: string) => { log.info('check', 'settled', { kind, tries, how, ms: Date.now() - started }); return text }
   let draft = held
+  let evidence: Verdict['evidence'] | null = null
   let writeMs = 0 // of a rewrite; the first draft was timed by whoever wrote it
   for (let i = 0; i <= TRIES; i++) {
     // The second attempt at an ordinary reply is told to leave the books alone. If it did, there is nothing to check.
     if (i > 0 && kind !== 'texts' && !mentionsBooks(draft, said(turn))) return done(draft, i, 'without the books')
     const by: Parameters<Seen>[0][] = []
-    const verdict = await verify(supabase, question, sent + draft, kind, passages, spent, (x) => by.push(x))
+    const verdict = await verify(supabase, question, sent + draft, kind, evidence ?? passages, spent, (x) => by.push(x), evidence !== null)
+    if (kind === 'texts') evidence = verdict.evidence // looking again took two seconds in Hindi
     turn.note?.({ text: draft, problems: verdict.problems, checked: verdict.checked, writeMs, lookMs: verdict.lookMs, by })
     if (verdict.ok) return done(draft, i, 'checked')
 

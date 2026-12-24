@@ -23,7 +23,7 @@ const NAMES = `
   Shambhala Shamika Shantanu Shaunaka Shikhandi Shishupala Shiva Shringi Shuka Shyam Skanda Subhadra Sudama Sudyumna
   Sukanya Syamantaka Taittiriya Takshaka Trinavarta Trishanku Trivakra Ucchaihshravas Uddhav Uddhava Ulupi Upanishad
   Upanishads Urvashi Ushanas Uttara Vaishampayana Vaivarta Vajashravasa Valmiki Vamana Varuna Vasudeva Vasuki Vasus
-  Vedanta Vedas Vichitravirya Vidura Vijaya Virabhadra Virata Vishnu Vishnuyashas Vivasvan Vrindavan Vrishaketu
+  Vedanta Vedas Vichitravirya Vidura Vijaya Vikarna Virabhadra Virata Vishnu Vishnuyashas Vivasvan Vrindavan Vrishaketu
   Vrishnis Vritra Vyasa Vyoma Yadava Yadavas Yakshas Yamuna Yashoda Yayati Yogamaya Yudhishthira
 `.trim().split(/\s+/)
 

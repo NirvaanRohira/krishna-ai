@@ -30,7 +30,7 @@ export function mentionsBooks(text: string, theirs?: string): boolean {
 }
 
 const BOOK = 'gita|bhagavatam|mahabharata|ramayana|upanishads?|scriptures?|puranas?|epic|books?|texts?|stories|story|tellings?|verses?'
-const DENIES = new RegExp(`\\b(?:${BOOK})\\b[^.?!]{0,30}\\b(?:never|nowhere|do(?:es)? not|do(?:es)?n['’]t|did not|didn['’]t|have no|has no|gives? no|silent)\\b|\\b(?:no|not one|not a single) (?:\\w+ )?(?:${BOOK})\\b`, 'i')
+const DENIES = new RegExp(`\\b(?:${BOOK})\\b[^.?!]{0,30}\\b(?:never|nowhere|do(?:es)? not|do(?:es)?n['’]t|did not|didn['’]t|have no|has no|gives? no|(?:says?|tells?|gives?) nothing|silent)\\b|\\bit (?:says|tells|gives|names) (?:nothing|no|none)\\b|\\b(?:no|not one|not a single) (?:\\w+ )?(?:${BOOK})\\b`, 'i')
 const DENIES_HI = /(?:गीता|भागवत|महाभारत|उपनिषद|ग्रंथ|ग्रन्थ|किताब|शास्त्र|पुराण|श्लोक)[^।?!]{0,60}नहीं[^।?!]{0,15}(?:कह|बता|लिख|मिल|ज़िक्र|जिक्र|आता|आती)/
 const DENIES_LATIN = /\b(?:gita|bhagavatam|bhagwat|mahabharata?|upanishad|granth\w*|kitab\w*|shastra\w*|puran\w*|shlok\w*)\b[^.?!]{0,60}\bnahi\b[^.?!]{0,15}\b(?:keh|kah|bata|likh|mil|zikr|aata|aati)/i
 // What he himself has or knows is no claim about the books.

@@ -250,9 +250,10 @@ export type Seen = (by: { model: string; ms: number; problems: string[] }) => vo
  * Two different models read the reply side by side, and one objection is enough to stop a sentence.
  * Nothing passes unless both answered: on one checker's word alone, a false line once got through.
  */
-export async function verify(supabase: SupabaseClient, question: string, reply: string, kind: Kind, found: Passage[], spent: Spend = () => {}, seen: Seen = () => {}): Promise<Verdict> {
+export async function verify(supabase: SupabaseClient, question: string, reply: string, kind: Kind, found: Passage[], spent: Spend = () => {}, seen: Seen = () => {}, looked = false): Promise<Verdict> {
   const started = Date.now()
-  const evidence = await evidenceFor(supabase, reply, found)
+  // `looked`: a rewrite, made from what the first look found. Anything beyond that has nothing behind it, and is stopped.
+  const evidence = looked ? found : await evidenceFor(supabase, reply, found)
   const lookMs = Date.now() - started
   const { prompt, library } = checkPrompt(question, reply, kind, evidence)
   const asked = checkers()

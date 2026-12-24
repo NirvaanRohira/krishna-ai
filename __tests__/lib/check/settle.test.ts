@@ -158,6 +158,9 @@ describe('checkedReply', () => {
     expect(await run(turn(), 'The Gita never forbids anger.')).toEqual(['It asks you to give it up.'])
     expect(write.mock.calls[0][0]).toContain('The library says: give up anger')
     expect(write.mock.calls[0][0]).toContain('gita 16.21 | Desire, anger and greed')
+    // The rewrite is made from what was found, so it is not looked up a second time.
+    expect(searchScripture).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(askModel).mock.calls.at(-1)![2]).toContain('gita 16.21: Desire, anger and greed')
     expect(askModel).toHaveBeenCalledTimes(4)
   })
 
