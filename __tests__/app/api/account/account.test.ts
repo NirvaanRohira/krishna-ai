@@ -70,6 +70,27 @@ describe('account data rights', () => {
     expect(adminDelete).toHaveBeenCalledWith('u1')
   })
 
+  it('the Play reviewers\' account loses its data but keeps its sign-in, and nobody else is treated so', async () => {
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service')
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x.supabase.co')
+    vi.stubEnv('APP_REVIEW_EMAIL', 'play-review@kanha.example')
+    adminDelete.mockResolvedValue({ error: null })
+    const { createServerSupabaseClient } = await import('@/lib/supabase-server')
+    const { POST } = await import('@/app/api/account/delete/route')
+    const go = () => POST(new Request('http://x/api/account/delete', { method: 'POST', body: JSON.stringify({ confirm: 'DELETE MY ACCOUNT' }) }))
+
+    const review = makeSupabase({ id: 'r1', email: 'play-review@kanha.example' })
+    vi.mocked(createServerSupabaseClient).mockResolvedValue(review as never)
+    expect((await go()).status).toBe(200)
+    expect(adminDelete).not.toHaveBeenCalled()
+    for (const table of ['sessions', 'user_spiritual_profile', 'user_profiles']) expect(review.from).toHaveBeenCalledWith(table)
+    expect(review.auth.signOut).toHaveBeenCalled()
+
+    vi.mocked(createServerSupabaseClient).mockResolvedValue(makeSupabase({ id: 'u2', email: 'not-play-review@kanha.example' }) as never)
+    expect((await go()).status).toBe(200)
+    expect(adminDelete).toHaveBeenCalledWith('u2')
+  })
+
   it('delete falls back to RLS-scoped row deletion without the service key', async () => {
     const sb = makeSupabase()
     const { createServerSupabaseClient } = await import('@/lib/supabase-server')

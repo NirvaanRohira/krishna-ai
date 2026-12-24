@@ -28,7 +28,7 @@ Invite 20 or more: if people leave and fewer than 12 have stayed 14 days, you wa
 | Rights to the Krishna character art | He is in the app, and the listing would show him | you |
 | Grievance officer's name and email | The privacy notice and the deletion page still show a placeholder | you |
 | Lawyer's review of privacy notice and terms | Both say "draft"; Google requires a real privacy policy | you |
-| **A way in for Google's reviewers** | They must be able to sign in without an emailed code or a Google prompt. The app has no such login yet. Needs one test account with a fixed code, checked on the server, limited to that account | to build |
+| **The reviewers' account** | The sign-in is built; the account itself and its code are yours to make (*Reviewers' sign-in*, below) | you |
 | Google sign-in for the Play build | Play signs the app with its own key. Add an Android OAuth client in Google Cloud with the SHA-1 from Play Console → App integrity | you |
 | Email code sign-in | `{{ .Token }}` in Supabase's Magic Link and Confirm signup templates | you |
 | Screenshots | 2 to 8, taken on a real phone from the real app, with made-up conversations | you, on the phone |
@@ -57,6 +57,29 @@ In GitHub → Settings → Secrets and variables → Actions, add:
 This repository is public, so anyone signed in to GitHub can download what a workflow keeps. That is fine
 for the bundle (it is what Play hands out) and never for the key, which is deleted after the build.
 Raise `versionCode` in `mobile/android/app/build.gradle.kts` for every upload.
+
+## Reviewers' sign-in
+
+Google's reviewers can't receive an emailed code, so one address has a fixed code instead. They use the
+app's ordinary email screen. The address is in Vercel as `APP_REVIEW_EMAIL` (`play-review@kanha.example`; `.example`
+can never receive mail, so nobody can ask for a code to it). The code is that account's password in Supabase and is
+kept nowhere else.
+
+1. **Make a random 10-digit code** in your password manager: digits only, not a date or a phone number.
+2. **Supabase → Authentication → Users → Add user → Create new user.** Email `play-review@kanha.example`, password the
+   10-digit code, *Auto Confirm User* ticked.
+3. **Try it** in the app (0.8.1 or later): type the address, tap *Email me a code*, type the code.
+4. **Play Console → App content → App access** → "All or some functionality is restricted" → add instructions:
+   - Username: `play-review@kanha.example`. Password: the code.
+   - > On the sign-in screen, type the email address under "or with email" and tap "Email me a code". No email is
+     > sent for this address. Type the 10-digit code and tap "Sign in". Then tick the required boxes to continue.
+
+- **What it can do:** only what any free account can. If someone guesses it, they get an empty test account.
+- **Deleting it in the app** clears its conversations, memory and consent but keeps the sign-in, so the next review still works.
+- **10 messages a day** on the free plan may be too few for a review. Give the account Plus once it exists.
+- **Changing the code:** delete the user in Supabase and add it again, then update Play Console.
+- **Turning it off:** delete the user in Supabase, remove `APP_REVIEW_EMAIL` in Vercel and redeploy. Keep it while the app is on
+  Play: Google reviews updates too.
 
 ## Listing
 

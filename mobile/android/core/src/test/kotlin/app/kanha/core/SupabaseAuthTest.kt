@@ -73,6 +73,35 @@ class SupabaseAuthTest {
         assertEquals(1, server.requestCount)
     }
 
+    @Test fun `the Play reviewers' address is mailed nothing, and its fixed code is checked as a password`() = runTest {
+        val review = SupabaseAuth(AppConfig("http://localhost:${server.port}", "anon-key", reviewEmail = "play-review@kanha.example"))
+        review.sendEmailCode(" Play-Review@kanha.example ")
+        assertEquals(0, server.requestCount)
+
+        server.enqueue(MockResponse().setBody("""{"access_token":"a.b.c","refresh_token":"r1234567","expires_at":1900000000}"""))
+        assertEquals("a.b.c", review.verifyEmailCode("play-review@kanha.example", "1234567890").accessToken)
+        val req = server.takeRequest()
+        assertEquals("/auth/v1/token?grant_type=password", req.path)
+        assertEquals("""{"email":"play-review@kanha.example","password":"1234567890"}""", req.body.readUtf8())
+
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error_code":"invalid_credentials"}"""))
+        val e = refusal { review.verifyEmailCode("play-review@kanha.example", "0000000000") }
+        assertTrue(e is KanhaError.Rejected && e.reason == Reason.WRONG_CODE)
+        server.takeRequest()
+    }
+
+    @Test fun `every other address still gets a mailed code, whether or not there is a review address`() = runTest {
+        for (reviewEmail in listOf(null, "", "junk", "play-review@kanha.example")) {
+            val a = SupabaseAuth(AppConfig("http://localhost:${server.port}", "anon-key", reviewEmail = reviewEmail))
+            server.enqueue(MockResponse().setBody("{}"))
+            a.sendEmailCode("seeker@example.com")
+            assertEquals("/auth/v1/otp", server.takeRequest().path)
+            server.enqueue(MockResponse().setBody("""{"access_token":"a.b.c","refresh_token":"r1234567","expires_at":1900000000}"""))
+            a.verifyEmailCode("seeker@example.com", "123456")
+            assertEquals("/auth/v1/verify", server.takeRequest().path)
+        }
+    }
+
     @Test fun `Google sign-in sends the ID token and the raw nonce`() = runTest {
         server.enqueue(MockResponse().setBody("""{"access_token":"a.b.c","refresh_token":"r1234567","expires_in":3600}"""))
         val nonce = GoogleNonce.of("raw-nonce")

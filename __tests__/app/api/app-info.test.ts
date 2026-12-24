@@ -29,6 +29,18 @@ describe('GET /api/app/config', () => {
     expect(JSON.stringify(body)).not.toContain('service-secret')
   })
 
+  it('names the Play reviewers\' address only when it is set and well formed', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://abc.supabase.co'
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key'
+    const { GET } = await import('@/app/api/app/config/route')
+    process.env.APP_REVIEW_EMAIL = ' Play-Review@kanha.example '
+    expect((await GET().json()).review_email).toBe('play-review@kanha.example')
+    for (const bad of ['', 'junk', 'a@b', 'two words@kanha.example']) {
+      process.env.APP_REVIEW_EMAIL = bad
+      expect(await GET().json()).not.toHaveProperty('review_email')
+    }
+  })
+
   it('never hands out a non-https backend', async () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://abc.supabase.co'
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key'

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { isReviewAccount } from '@/lib/play-review'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 
@@ -20,7 +21,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Confirmation text does not match.' }, { status: 400 })
   }
 
-  const admin = createAdminClient()
+  // Google Play's reviewers try this too. Their shared account loses its data but keeps its sign-in,
+  // or the next review would find no way into the app.
+  const review = isReviewAccount(user)
+  const admin = review ? null : createAdminClient()
   if (admin) {
     const { error } = await admin.auth.admin.deleteUser(user.id)
     if (error) {
@@ -42,7 +46,7 @@ export async function POST(req: Request) {
     console.error('[account/delete] row delete failed:', failed.error)
     return NextResponse.json({ error: 'Deletion failed. Please contact support.' }, { status: 500 })
   }
-  console.warn('[account/delete] data deleted; auth record pending admin removal', { userId: user.id })
+  if (!review) console.warn('[account/delete] data deleted; auth record pending admin removal', { userId: user.id })
   await supabase.auth.signOut().catch(() => {})
   return NextResponse.json({ ok: true, deleted: 'data' })
 }

@@ -27,6 +27,8 @@ data class AppConfig(
     @SerialName("supabase_url") val supabaseUrl: String,
     @SerialName("supabase_anon_key") val supabaseAnonKey: String,
     @SerialName("min_version_code") val minVersionCode: Int = 1,
+    /** The address Google Play's reviewers use. It has a fixed code, and nothing is mailed to it. */
+    @SerialName("review_email") val reviewEmail: String? = null,
 )
 
 /** Keeps and renews a [Session]; [SessionManager] needs only this. */
@@ -58,6 +60,8 @@ class GoogleNonce private constructor(val raw: String, val hashed: String) {
  * code does (no browser, no link to open in the right place):
  *  - **Google:** the phone's own account picker gives an ID token; [signInWithGoogle].
  *  - **Email:** [sendEmailCode] mails a one-time code; the person types it; [verifyEmailCode].
+ *    Google Play's reviewers can't read our mail, so their one address has a fixed code instead,
+ *    which Supabase checks as that account's password (docs/PLAY_STORE.md).
  * The same account works on the website and in the app.
  */
 class SupabaseAuth(config: AppConfig, client: OkHttpClient = OkHttpClient()) : SessionBackend {
@@ -68,10 +72,12 @@ class SupabaseAuth(config: AppConfig, client: OkHttpClient = OkHttpClient()) : S
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS)
         .build()
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+    private val reviewEmail = config.reviewEmail?.let(::normalizeEmail)
 
     /** Mails a one-time code (and creates the account if it's new). */
     suspend fun sendEmailCode(email: String) {
         val address = normalizeEmail(email) ?: throw KanhaError.Rejected(Reason.INVALID_EMAIL)
+        if (address == reviewEmail) return
         post("auth/v1/otp", null, buildJsonObject { put("email", address); put("create_user", true) }) { status, code ->
             if (status == 400 || status == 422 || code == "email_address_invalid") KanhaError.Rejected(Reason.INVALID_EMAIL) else null
         }
@@ -81,9 +87,11 @@ class SupabaseAuth(config: AppConfig, client: OkHttpClient = OkHttpClient()) : S
         val address = normalizeEmail(email) ?: throw KanhaError.Rejected(Reason.INVALID_EMAIL)
         val digits = code.filter { !it.isWhitespace() }
         if (!CODE.matches(digits)) throw KanhaError.Rejected(Reason.WRONG_CODE)
-        return session(post("auth/v1/verify", null, buildJsonObject { put("type", "email"); put("email", address); put("token", digits) }) { status, _ ->
-            if (status in 400..403 || status == 422) KanhaError.Rejected(Reason.WRONG_CODE) else null
-        })
+        val wrong = { status: Int, _: String? -> if (status in 400..403 || status == 422) KanhaError.Rejected(Reason.WRONG_CODE) else null }
+        if (address == reviewEmail) {
+            return session(post("auth/v1/token", "password", buildJsonObject { put("email", address); put("password", digits) }, wrong))
+        }
+        return session(post("auth/v1/verify", null, buildJsonObject { put("type", "email"); put("email", address); put("token", digits) }, wrong))
     }
 
     suspend fun signInWithGoogle(idToken: String, rawNonce: String): Session {

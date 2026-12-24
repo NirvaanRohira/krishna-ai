@@ -175,6 +175,7 @@ Keep secrets in the hosting platform's secret store (Vercel env or GCP Secret Ma
 | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` | low | error monitoring (leave unset to disable) |
 | `SHOW_VERSE_TEXT` | no | `true` shows verse text under answers; keep unset until `docs/CORPUS_LICENSES.md` is settled |
 | `NEXT_PUBLIC_GRIEVANCE_OFFICER_NAME`, `NEXT_PUBLIC_GRIEVANCE_EMAIL` | no | required on the privacy notice |
+| `APP_REVIEW_EMAIL` | no | the address Google Play's reviewers sign in with; its code is that user's password in Supabase (`docs/PLAY_STORE.md`). Unset: no such sign-in |
 | `KILL_SWITCH` | no | maintenance mode |
 
 ---

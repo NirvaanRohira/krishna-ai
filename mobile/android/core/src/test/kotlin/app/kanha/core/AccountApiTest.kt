@@ -26,6 +26,8 @@ class AccountApiTest {
         server.enqueue(MockResponse().setBody("""{"supabase_url":"https://x.supabase.co","supabase_anon_key":"k","min_version_code":3}"""))
         assertEquals(AppConfig("https://x.supabase.co", "k", 3), api.appConfig())
         assertNull(server.takeRequest().getHeader("Authorization"))
+        server.enqueue(MockResponse().setBody("""{"supabase_url":"https://x.supabase.co","supabase_anon_key":"k","review_email":"play-review@kanha.example"}"""))
+        assertEquals("play-review@kanha.example", api.appConfig().reviewEmail)
     }
 
     @Test fun `me, conversations and memory are read with the bearer token`() = runTest {

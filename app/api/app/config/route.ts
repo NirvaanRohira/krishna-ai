@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { reviewEmail } from '@/lib/play-review'
 
 // What the mobile apps need to know at start-up, served from the website's own settings so the
 // apps never hard-code the backend (moving to a new Supabase project needs no app release).
@@ -16,8 +17,14 @@ export function GET() {
     return NextResponse.json({ error: 'Unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
   }
   const min = Number.parseInt(process.env.APP_MIN_VERSION_CODE ?? '', 10)
+  const review = reviewEmail()
   return NextResponse.json(
-    { supabase_url: url.replace(/\/$/, ''), supabase_anon_key: key, min_version_code: Number.isFinite(min) && min > 0 ? min : 1 },
+    {
+      supabase_url: url.replace(/\/$/, ''),
+      supabase_anon_key: key,
+      min_version_code: Number.isFinite(min) && min > 0 ? min : 1,
+      ...(review ? { review_email: review } : {}),
+    },
     { headers: { 'Cache-Control': 'public, max-age=300' } },
   )
 }

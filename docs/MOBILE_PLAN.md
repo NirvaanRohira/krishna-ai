@@ -89,6 +89,7 @@ the email is opened on. This works the same way on iPhone later (Sign in with Ap
 - **Google:** Android's own account sheet (Credential Manager) gives an ID token for the website's
   Google client, bound to a fresh nonce (`core/SupabaseAuth.kt`, `GoogleNonce`). Supabase checks it.
 - **Email:** a 6-digit code is emailed, and typed into the app (`sendEmailCode`, `verifyEmailCode`).
+  One address, for Google Play's reviewers, has a fixed code instead (`docs/PLAY_STORE.md`).
 - The app talks to **Supabase Auth directly** with the public anon key, like the website's browser
   code. It reads the URL and key from `GET /api/app/config`, so moving to a new Supabase project needs
   no app release. Going direct keeps Supabase's per-IP sign-in limits per phone instead of every
