@@ -4,6 +4,7 @@ import { getGuardrailResponse } from '@/lib/guardrails/responses'
 import { letsModelAnswer, momentOf } from '@/lib/prompts/moments'
 import { detectLanguage } from '@/lib/language'
 import { checkRateLimit } from '@/lib/rateLimit'
+import { verify, type Seen } from '@/lib/check/verify'
 import { passagesFor } from '@/lib/scripture/search'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 import { compareReplies, CONTESTANTS, trialOpen, type ContestantId } from '@/lib/trial'
@@ -33,16 +34,18 @@ export async function POST(req: Request) {
   // Without the private key this route doesn't exist.
   if (!trialOpen(req.headers.get('x-trial-key'))) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const body = await req.json().catch(() => null) as { message?: unknown; history?: unknown; only?: unknown } | null
+  const body = await req.json().catch(() => null) as { message?: unknown; history?: unknown; only?: unknown; check?: unknown } | null
   const message = typeof body?.message === 'string' ? body.message.trim() : ''
   const history = parseHistory(body?.history)
   // The accuracy check (scripts/eval_accuracy.ts) asks one model and wants to see what was found.
   const only = body?.only as ContestantId | undefined
   if (only !== undefined && !Object.hasOwn(CONTESTANTS, String(only))) return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
+  const one = only !== undefined || body?.check !== undefined
   // Paid calls each time (one model costs far less than all), so a leaked link can't run up much of a bill.
-  const { allowed, retryAfterSec } = checkRateLimit(only ? 'trial-one' : 'trial', { limit: only ? 120 : 40, windowMs: 60 * 60_000 })
+  const { allowed, retryAfterSec } = checkRateLimit(one ? 'trial-one' : 'trial', { limit: one ? 120 : 40, windowMs: 60 * 60_000 })
   if (!allowed) return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(retryAfterSec) } })
-  if (!message || message.length > MAX_CHARS || !history) return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
+  const check = typeof body?.check === 'string' ? body.check : undefined
+  if (!message || message.length > MAX_CHARS || !history || (body?.check !== undefined && (!check?.trim() || check.length > MAX_CHARS * 2))) return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
 
   const lang = detectLanguage(message) === 'hi' ? 'hi' : 'en'
   const category = await classifyMessage(message)
@@ -52,6 +55,12 @@ export async function POST(req: Request) {
 
   const supabase = await createServerSupabaseClient()
   const { kind, passages } = await passagesFor(supabase, message, history)
+  // The test of the check itself (scripts/eval_check.ts): would this reply, written by us, be stopped?
+  if (check !== undefined) {
+    const by: Parameters<Seen>[0][] = []
+    const { ok, checked, safe, problems } = await verify(supabase, message, check, 'texts', passages, undefined, (x) => by.push(x))
+    return NextResponse.json({ ok, checked, safe, problems, by }, noStore)
+  }
   const replies = await compareReplies(supabase, message, lang, passages, history, kind, only)
   return NextResponse.json({ replies, ...(only ? { kind, found: passages.map((p) => `${p.source} ${p.ref}`) } : {}) }, noStore)
 }

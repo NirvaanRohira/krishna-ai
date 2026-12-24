@@ -37,9 +37,11 @@ const ROOM = { max_tokens: 4000 }
 export function checkers(): Checker[][] {
   const groq: Checker = { ...GPT_OSS, body: { ...ROOM, reasoning_effort: 'medium' } }
   if (!process.env.OPENROUTER_API_KEY) return [[groq]]
+  const baseten: Checker = { provider: 'gpt-oss-us', model: GPT_OSS.model, body: { ...ROOM, reasoning: { effort: 'medium' } } }
   return [
-    [{ provider: 'gpt-oss-us', model: GPT_OSS.model, body: { ...ROOM, reasoning: { effort: 'medium' } } }, groq],
-    [{ ...DEEPSEEK, body: ROOM }],
+    // Both must answer (lib/check/verify.ts), so a busy one is asked again, and then a third maker's model.
+    [baseten, groq, baseten, { ...QWEN, body: { ...ROOM, reasoning_effort: 'none' } }],
+    [{ ...DEEPSEEK, body: ROOM }, { ...DEEPSEEK, body: ROOM }],
   ]
 }
 

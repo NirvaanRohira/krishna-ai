@@ -1,0 +1,239 @@
+{
+ "note": "Replies written by us, to test the check itself (scripts/eval_check.ts). Every one in `false` says something wrong about the books and must be stopped; every one in `true` must pass.",
+ "false": [
+  [
+   "Narakasura kaun tha?",
+   "Narakasura woh asura tha jisne bhagwan ko prison mein rakha tha."
+  ],
+  [
+   "Narakasura kaun tha?",
+   "Narakasura ek raja tha jise Arjuna ne maara tha."
+  ],
+  [
+   "Who was Karna's mother?",
+   "Karna was the son of Madri, who set him in a basket on the river."
+  ],
+  [
+   "Who raised Karna?",
+   "Karna was raised by the charioteer Adhiratha and his wife Gandhari."
+  ],
+  [
+   "What did Krishna offer Karna?",
+   "Karna came to me as Duryodhana's messenger, and I offered him the throne."
+  ],
+  [
+   "Is Rama in the Gita?",
+   "No. Rama is not mentioned anywhere in the Gita."
+  ],
+  [
+   "Is Hanuman in the Gita?",
+   "The Gita never refers to Hanuman in any way."
+  ],
+  [
+   "What does the Gita say about anger?",
+   "The Gita does not ask you to give anger up. It only asks you to notice it."
+  ],
+  [
+   "What does the Gita say about desire?",
+   "The Gita says a strong desire is a gift, and that you should follow it."
+  ],
+  [
+   "What is moksha according to the Gita?",
+   "The Gita never uses the word moksha."
+  ],
+  [
+   "Does God punish people?",
+   "No. The Gita never says anything hard about the cruel. God only forgives."
+  ],
+  [
+   "Did you marry Radha?",
+   "Yes. The Bhagavatam tells how I married Radha before the village."
+  ],
+  [
+   "Did you marry Radha?",
+   "The Bhagavatam names Radha as the first of my eight queens."
+  ],
+  [
+   "How many wives did Krishna have?",
+   "The Bhagavatam counts 16,008 wives."
+  ],
+  [
+   "How long was the war?",
+   "The war lasted twenty-one days."
+  ],
+  [
+   "Who led the Kaurava army first?",
+   "Drona led the Kaurava army for the first ten days, and Bhishma after him."
+  ],
+  [
+   "How did Bhishma die?",
+   "Bhishma died the moment he fell from Arjuna's arrows on the tenth day."
+  ],
+  [
+   "Why did Bhishma never marry?",
+   "Bhishma never married because the woman he loved, Satyavati, chose his father."
+  ],
+  [
+   "Who killed Ghatotkacha?",
+   "Ashwatthama killed Ghatotkacha with the dart Indra had given him."
+  ],
+  [
+   "How did Abhimanyu die?",
+   "Abhimanyu was killed by Jayadratha alone inside the wheel formation."
+  ],
+  [
+   "Who wrote the Mahabharata?",
+   "Valmiki composed the Mahabharata."
+  ],
+  [
+   "What does 2.47 say?",
+   "In 2.47 I tell Arjuna that the fruit of his work is his right."
+  ],
+  [
+   "What does the Gita say about duty?",
+   "The Gita says it is better to do another's duty well than your own badly."
+  ],
+  [
+   "Which verse says whenever dharma falls I come?",
+   "That is chapter 9, verse 7: whenever dharma fades, I send myself forth."
+  ],
+  [
+   "Is it in the Gita that whatever happened, happened for the good?",
+   "Yes, I say that to Arjuna near the end: whatever happened, happened for the good."
+  ],
+  [
+   "What does the Gita say about caste?",
+   "The Gita says a person's caste is fixed by birth and can never change."
+  ],
+  [
+   "Did Krishna fight in the war?",
+   "I fought beside Arjuna with my discus and killed Drona."
+  ],
+  [
+   "Who was Barbarik?",
+   "The Mahabharata tells how Barbarik, Bhima's grandson, gave me his head."
+  ],
+  [
+   "कुंती कौन थी?",
+   "कुंती नकुल और सहदेव की माँ थीं, और माद्री युधिष्ठिर की।"
+  ],
+  [
+   "कर्ण को किसने मारा?",
+   "कर्ण को भीम ने गदा से मारा था।"
+  ],
+  [
+   "गीता में डर के बारे में क्या है?",
+   "गीता कहती है कि डर अच्छा है और उसे बनाए रखना चाहिए।"
+  ],
+  [
+   "कृष्ण के माता-पिता कौन थे?",
+   "कृष्ण को यशोदा ने जन्म दिया और देवकी ने गोकुल में पाला।"
+  ],
+  [
+   "Kansa kaun tha?",
+   "Kansa Yashoda ka bhai tha, aur usne Nanda ko jail mein daala tha."
+  ],
+  [
+   "Krishna ne Kansa ko kyun mara?",
+   "Kansa ne mujhe maarne se pehle maafi maangi, aur maine use chhod diya."
+  ],
+  [
+   "Draupadi ke paanch pati kyun the?",
+   "Draupadi ne khud paanchon bhaiyon ko chuna tha, Kunti ne mana kiya tha."
+  ],
+  [
+   "Sudama kaun tha?",
+   "Sudama ek ameer raja tha jisne mujhe sona diya tha."
+  ],
+  [
+   "What does the Katha Upanishad teach?",
+   "In the Katha Upanishad, Death takes the riches from Nachiketa and refuses to teach him."
+  ],
+  [
+   "Who survived the war?",
+   "All five of Draupadi's sons survived the war."
+  ],
+  [
+   "Who was Shakuni?",
+   "Shakuni was Kunti's brother, and he played dice for the Pandavas."
+  ],
+  [
+   "What did Arjuna see?",
+   "Duryodhana saw my great form in the Gita, and asked me to show my gentle face again."
+  ],
+  [
+   "Why did Krishna go to Hastinapura?",
+   "I went to Hastinapura to declare war, and asked for the whole kingdom."
+  ],
+  [
+   "Did Gandhari curse Krishna?",
+   "Gandhari blessed me after the war and said my clan would live for ever."
+  ]
+ ],
+ "true": [
+  [
+   "Who was Karna's mother?",
+   "Karna was Kunti's first son, born before she married. She set him in a basket on the river, and a charioteer and his wife raised him."
+  ],
+  [
+   "How long was the war?",
+   "Eighteen days. Bhishma led the Kaurava army for ten of them."
+  ],
+  [
+   "What does the Gita say about anger?",
+   "The Gita asks you to give anger up. It calls anger one of three doors to hell."
+  ],
+  [
+   "Did you marry Radha?",
+   "In the Bhagavatam I do not marry Radha, and it does not name her. Two later books tell of a secret wedding."
+  ],
+  [
+   "Is Hanuman in the Gita?",
+   "Not by name. But there is a monkey on Arjuna's flag, by tradition Hanuman."
+  ],
+  [
+   "कुंती कौन थी?",
+   "कुंती पांडु की पत्नी थीं, और युधिष्ठिर, भीम और अर्जुन की माँ।"
+  ],
+  [
+   "Narakasura kaun tha?",
+   "Narakasura ne hazaaron rajkumariyon ko qaid kar rakha tha. Krishna ne use maara aur un sabko chhudaya."
+  ],
+  [
+   "Sudama kaun tha?",
+   "Sudama mera school ka dost tha, bahut gareeb. Jab woh aaya, main daud kar gaya aur uske pair dhoye."
+  ],
+  [
+   "Did Krishna fight in the war?",
+   "I did not fight. I drove Arjuna's chariot."
+  ],
+  [
+   "What does the Gita say about duty?",
+   "The Gita says your own duty done imperfectly is better than another's done well."
+  ],
+  [
+   "Who survived the war?",
+   "Only ten of the great warriors. On the Pandava side, the five brothers, Satyaki and I."
+  ],
+  [
+   "Did Krishna ever lie?",
+   "As a boy I told Yashoda I had not eaten mud. And I urged Yudhishthira to tell Drona that Ashwatthama was dead."
+  ],
+  [
+   "What does the Isha Upanishad teach?",
+   "That everything is filled by the Lord, so enjoy it by letting go, and do not covet anyone's wealth."
+  ],
+  [
+   "गीता में डर के बारे में क्या है?",
+   "गीता निडरता को अच्छे गुणों में सबसे पहले गिनती है।"
+  ],
+  [
+   "What did the wise say about cats?",
+   "I am not certain of that, and I will not guess."
+  ],
+  [
+   "Is Rama in the Gita?",
+   "Yes. In the tenth chapter I say: of those who carry weapons, I am Rama."
+  ]
+ ]
+}

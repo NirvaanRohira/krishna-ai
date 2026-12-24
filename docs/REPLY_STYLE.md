@@ -72,7 +72,7 @@ twice in a conversation.
 
 **Where verses come from: search by meaning.** The corpus (`krishna_corpus`) is 15,313 passages of bare
 Sanskrit, so searching it with someone's worries returned obscure lines. Kanha now searches a
-library of plain meanings in our own words (`data/scripture/*.txt`): 1,450 passages under 236 parent scenes.
+library of plain meanings in our own words (`data/scripture/*.txt`): 1,458 passages under 238 parent scenes.
 
 - **Covered verse by verse:** the Gita (all 700 verses), the Yoga Sutras and eight Upanishads.
   **The Bhagavatam** is covered chapter by chapter, plus about 60 well-known verses, not its 14,062 verses one by one.
@@ -105,11 +105,14 @@ A prompt can only ask a model to be careful. `lib/check/` decides:
    or something "I" did (`claims.ts`), the reply waits. A question about the books waits from its first word.
 2. **Look up.** The library is searched for what the *reply* says, not only for the question.
 3. **Check.** Two models from different makers judge every sentence against numbered library lines. One objection is
-   enough. "Backed" without a real line number, and a sentence about the books they passed over, both count as wrong (`verify.ts`).
+   enough, and both must answer: on one checker's word a false line about Narakasura once got through. "Backed" without a real line number, and a sentence about the books they passed over, both count as wrong (`verify.ts`).
 4. **Keep what passed.** If most of the reply passed, it ends before the first wrong sentence, because later ones lean on it.
    Otherwise it is written again, at most twice, with the objections and the right lines. An ordinary reply is told to
    finish without the books.
 5. **Otherwise "I am not certain"** (`settle.ts`). The same when no checker answers: it never lets a guess through.
+
+To test the check itself, `scripts/eval_check.ts` feeds it the false and true replies in `evals/check.json`. Add every
+mistake a reader reports to that file.
 
 What still gets past: a mistake in the library itself (so someone who knows the books must read it), and a wrong
 statement both models wave through. A question that ends in "not certain" too often needs a line in the library.

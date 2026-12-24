@@ -4,7 +4,7 @@ const askModel = vi.fn()
 const classifyMessage = vi.fn()
 vi.mock('@/lib/llm', () => ({ askModel: (...a: unknown[]) => askModel(...a), errorCode: () => 'ai_model' }))
 const passagesFor = vi.fn()
-vi.mock('@/lib/scripture/search', () => ({ passagesFor: (...a: unknown[]) => passagesFor(...a) }))
+vi.mock('@/lib/scripture/search', () => ({ passagesFor: (...a: unknown[]) => passagesFor(...a), searchScripture: async () => ({ passages: [], byMeaning: false }), gitaVerses: async () => [] }))
 vi.mock('@/lib/supabase-server', () => ({ createServerSupabaseClient: async () => ({}) }))
 vi.mock('@/lib/guardrails/classifier', () => ({ classifyMessage: (...a: unknown[]) => classifyMessage(...a) }))
 
@@ -62,6 +62,15 @@ describe('/api/trial', () => {
     expect(usd.current).toBeCloseTo(0.000401, 6)
     expect(usd.dsflash).toBeCloseTo(0.00021, 6)
     expect(usd.lite).toBeCloseTo(0.00055, 6)
+  })
+
+  it('says whether a reply written by us would be stopped, and refuses an empty or huge one', async () => {
+    askModel.mockResolvedValue(reply('{"lines":[{"n":1,"claim":"x","verdict":"against","says":"wrong","fix":"right"}],"answers":"yes","softens":"no"}'))
+    const out = await (await post({ message: 'Who was Kunti?', check: 'Kunti was the mother of Nakula.' })).json()
+    expect(out).toMatchObject({ ok: false, checked: true })
+    expect(out.problems[0]).toContain('right')
+    for (const check of ['', '  ', 7, 'x'.repeat(2001)]) expect((await post({ message: 'Who was Kunti?', check })).status).toBe(400)
+    expect((await post({ message: 'Who was Kunti?', check: 'x' }, 'wrong')).status).toBe(404)
   })
 
   it('asks a single model when told to, and says what was found', async () => {

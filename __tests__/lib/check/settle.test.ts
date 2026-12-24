@@ -125,6 +125,14 @@ describe('checkedReply', () => {
     expect(await run(turn(), 'Karna was the eldest.')).toEqual([notCertain('What about anger?')])
   })
 
+  it('is not satisfied with one checker when the other is busy', async () => {
+    vi.mocked(askModel).mockImplementation(async (p, model, prompt) => {
+      if (!model.includes('deepseek')) throw new Error('busy')
+      return checks()(p, model, prompt)
+    })
+    expect(await run(turn(), 'Karna was the eldest.')).toEqual([notCertain('What about anger?')])
+  })
+
   it('keeps what passed, and everything after the first wrong sentence goes', async () => {
     vi.mocked(askModel).mockImplementation(wrongAbout('cow'))
     const said = 'Karna lied to Parashurama to learn from him. Parashurama cursed him for that lie. He also killed a cow. That day never left him.\n<next>a|b</next>'
