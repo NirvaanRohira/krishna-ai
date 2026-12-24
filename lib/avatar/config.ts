@@ -93,8 +93,8 @@ export const AVATAR_POSTER_URL = '/avatar/poster-divine-v2.webp'
 export const OUTFIT_NODE_PREFIX = 'outfit_'
 
 export const OUTFITS: Outfit[] = [
-  // Kanha opens avatar mode: a portrait in the soft look of an animated film (Dec 2026), painted only.
-  { id: 'kanha', label: 'Kanha', swatch: 'linear-gradient(135deg,#7f8bb0,#8c3a2c 60%,#e9dcc0)', poster: '/avatar/poster-kanha.webp', thumbnail: '/avatar/outfits/kanha.webp', painted: '/avatar/painted/kanha.mavatar', frame: 'portrait' },
+  // Kanha opens avatar mode: a regal cel-shaded portrait from the owner's character sheet (Dec 2026), painted only.
+  { id: 'kanha', label: 'Kanha', swatch: 'linear-gradient(135deg,#93a7c9,#e2752f 60%,#f3ead6)', poster: '/avatar/poster-kanha-v2.webp', thumbnail: '/avatar/outfits/kanha-v2.webp', painted: '/avatar/painted/kanha-v2.mavatar', frame: 'portrait' },
   { id: 'royal', label: 'Royal', swatch: 'linear-gradient(135deg,#1d2a6b,#c9a24a)', poster: '/avatar/poster-royal.webp', thumbnail: '/avatar/outfits/royal.webp', model: '/avatar/krishna-royal.glb', painted: '/avatar/painted/royal.mavatar' },
   // Divine stays the Blender model only: its painted version didn't read as divine. It's still
   // the face of the app (landing page, poster).

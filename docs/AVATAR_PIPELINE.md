@@ -70,13 +70,15 @@ Check the result at `/avatar-preview` (`npm run dev`), then commit `public/avata
 
 ## Kanha, the portrait (default since 24 Dec 2026)
 
-The owner's reference was a reel in a soft animated-film style: slate-blue skin, loose dark curls, no
-crown, muted light. This portrait is our own, generated with Canva from a written description (no
-frame of the reel was used or uploaded), then rigged in Mesh Avatar Studio.
+The design is the owner's character sheet (24 Dec 2026): crisp anime cel shading, slate-blue skin, dark
+wavy hair with gold bead strings and a peacock feather, white U tilak, crescent earrings, daisy garland,
+pearls, orange shawl. We redrew its front view large with Canva and rigged it in Mesh Avatar Studio. It
+replaced a first portrait (soft film style, bare-shouldered) that read as clumsy rather than regal.
+**Before launch, confirm we hold the rights to the sheet's art.**
 
-- **Files:** `public/avatar/painted/kanha.mavatar` (565 KB, 1320 x 1752), `poster-kanha*.webp/avif` (landing
-  page and the still fallback), `outfits/kanha.webp` (picker). It has no 3D version: a phone that can't
-  play it shows the still portrait.
+- **Files:** `public/avatar/painted/kanha-v2.mavatar` (465 KB, 1320 x 1752), `poster-kanha-v2*.webp/avif` (landing
+  page and the still fallback), `outfits/kanha-v2.webp` (picker). `/avatar/*` is cached by file name, so
+  **new art needs a new name**. It has no 3D version: a phone that can't play it shows the still portrait.
 - **Drawn shapes:** seven edits of the same picture (eyes closed, half, smiling; mouth a, a-half, i, o),
   aligned to the original to about half a pixel and used only inside the eye and mouth areas.
 - **Framing:** `frame: 'portrait'` in `lib/avatar/config.ts`. It stands on the bottom of the stage, and its shoulders

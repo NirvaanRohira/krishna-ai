@@ -54,12 +54,12 @@ export default async function Home() {
           <picture>
             <source
               type="image/avif"
-              srcSet="/avatar/poster-kanha-540.avif 540w, /avatar/poster-kanha.avif 900w"
+              srcSet="/avatar/poster-kanha-v2-540.avif 540w, /avatar/poster-kanha-v2.avif 900w"
               sizes="(min-width: 900px) 28rem, 78vw"
             />
             <img
-              src="/avatar/poster-kanha.webp"
-              srcSet="/avatar/poster-kanha-540.webp 540w, /avatar/poster-kanha.webp 900w"
+              src="/avatar/poster-kanha-v2.webp"
+              srcSet="/avatar/poster-kanha-v2-540.webp 540w, /avatar/poster-kanha-v2.webp 900w"
               sizes="(min-width: 900px) 28rem, 78vw"
               width={900}
               height={1195}
