@@ -17,10 +17,13 @@ class Settings(context: Context) {
         get() = prefs.getString("language", "system") ?: "system"
         set(value) { prefs.edit().putString("language", value.takeIf { it in setOf("system", "en", "hi") } ?: "system").apply() }
 
-    /** The avatar's look in voice mode: royal, divine or pastoral (royal first, as on the website). */
+    /**
+     * The avatar's look in voice mode. "outfit_v2": when the Kanha portrait arrived everyone saw it
+     * once, whatever they had picked before (as on the website, lib/avatar/config.ts).
+     */
     var outfit: String
-        get() = prefs.getString("outfit", "royal")?.takeIf { it in setOf("royal", "divine", "pastoral") } ?: "royal"
-        set(value) { prefs.edit().putString("outfit", value.takeIf { it in setOf("royal", "divine", "pastoral") } ?: "royal").apply() }
+        get() = prefs.getString("outfit_v2", null)?.takeIf { it in OUTFITS } ?: OUTFITS.first()
+        set(value) { prefs.edit().putString("outfit_v2", value.takeIf { it in OUTFITS } ?: OUTFITS.first()).apply() }
 
     var appConfig: AppConfig?
         get() = prefs.getString("app_config", null)?.let { runCatching { json.decodeFromString(AppConfig.serializer(), it) }.getOrNull() }
@@ -29,4 +32,8 @@ class Settings(context: Context) {
     fun rememberMe(me: Me) = prefs.edit().putString("me", json.encodeToString(Me.serializer(), me)).apply()
     fun cachedMe(): Me? = prefs.getString("me", null)?.let { runCatching { json.decodeFromString(Me.serializer(), it) }.getOrNull() }
     fun forgetMe() = prefs.edit().remove("me").apply()
+
+    private companion object {
+        val OUTFITS = listOf("kanha", "royal", "divine", "pastoral")
+    }
 }

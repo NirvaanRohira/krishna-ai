@@ -11,6 +11,22 @@ import { compareReplies, trialOpen } from '@/lib/trial'
 export const maxDuration = 60
 
 const MAX_CHARS = 1000
+const MAX_TURNS = 8
+
+type Turn = { role: 'user' | 'assistant'; content: string }
+
+/** Earlier turns of a made-up conversation, or null if they aren't well formed. Behind the trial key only. */
+function parseHistory(raw: unknown): Turn[] | null {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw) || raw.length > MAX_TURNS) return null
+  const turns: Turn[] = []
+  for (const [i, t] of (raw as ({ role?: unknown; content?: unknown } | null)[]).entries()) {
+    const role = i % 2 ? 'assistant' : 'user' // they alternate, starting with the person
+    if (t?.role !== role || typeof t.content !== 'string' || !t.content.trim() || t.content.length > MAX_CHARS * 2) return null
+    turns.push({ role, content: t.content })
+  }
+  return turns.length % 2 ? null : turns
+}
 const noStore = { headers: { 'Cache-Control': 'no-store' } }
 
 export async function POST(req: Request) {
@@ -21,15 +37,16 @@ export async function POST(req: Request) {
   const { allowed, retryAfterSec } = checkRateLimit('trial', { limit: 40, windowMs: 60 * 60_000 })
   if (!allowed) return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(retryAfterSec) } })
 
-  const body = await req.json().catch(() => null) as { message?: unknown } | null
+  const body = await req.json().catch(() => null) as { message?: unknown; history?: unknown } | null
   const message = typeof body?.message === 'string' ? body.message.trim() : ''
-  if (!message || message.length > MAX_CHARS) return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
+  const history = parseHistory(body?.history)
+  if (!message || message.length > MAX_CHARS || !history) return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
 
   const lang = detectLanguage(message) === 'hi' ? 'hi' : 'en'
   const fixed = getGuardrailResponse(await classifyMessage(message), lang, momentOf(message) === 'harm')
   // The real chat doesn't ask a model here either.
   if (fixed !== undefined) return NextResponse.json({ fixed }, noStore)
 
-  const { passages } = await passagesFor(await createServerSupabaseClient(), message, [])
-  return NextResponse.json({ replies: await compareReplies(message, lang, passages) }, noStore)
+  const { passages } = await passagesFor(await createServerSupabaseClient(), message, history)
+  return NextResponse.json({ replies: await compareReplies(message, lang, passages, history) }, noStore)
 }

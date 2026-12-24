@@ -19,7 +19,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 /** The looks the avatar page offers (lib/avatar/config.ts OUTFITS). */
-val OUTFIT_IDS = listOf("royal", "divine", "pastoral")
+val OUTFIT_IDS = listOf("kanha", "royal", "divine", "pastoral")
 
 /**
  * Talks to the avatar page (app/embed/avatar on the website) inside a WebView: sends it Kanha's
@@ -126,7 +126,7 @@ class AvatarBridge {
 @Composable
 fun AvatarStage(bridge: AvatarBridge, outfit: String, modifier: Modifier = Modifier) {
     val base = remember { BuildConfig.KANHA_BASE_URL.trimEnd('/') }
-    val first = remember { outfit.takeIf { it in OUTFIT_IDS } ?: "royal" }
+    val first = remember { outfit.takeIf { it in OUTFIT_IDS } ?: OUTFIT_IDS.first() }
     AndroidView(
         modifier = modifier,
         factory = { context ->

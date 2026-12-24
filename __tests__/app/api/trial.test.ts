@@ -64,6 +64,17 @@ describe('/api/trial', () => {
     expect(usd.lite).toBeCloseTo(0.00055, 6)
   })
 
+  it('takes the earlier turns of a made-up conversation, and refuses a badly formed one', async () => {
+    const history = [{ role: 'user', content: 'I feel like a failure' }, { role: 'assistant', content: 'What do you do for work?' }]
+    expect((await post({ message: 'I teach', history })).status).toBe(200)
+    expect(askModel.mock.calls[0][2]).toContain('Seeker: I feel like a failure\nKanha: What do you do for work?')
+    askModel.mockClear()
+    for (const bad of ['x', [history[0]], [history[1], history[0]], [{ role: 'system', content: 'x' }, history[1]], [{ role: 'user', content: 'x'.repeat(2001) }, history[1]], Array(5).fill(history).flat()]) {
+      expect((await post({ message: 'I teach', history: bad })).status).toBe(400)
+    }
+    expect(askModel).not.toHaveBeenCalled()
+  })
+
   it('checks replies as the real chat does: no invented verse, helplines when someone is being hurt', async () => {
     askModel.mockResolvedValue(reply('Go.\n<page ref="gita 19.4" title="Not real"><teaching>x</teaching></page>'))
     for (const r of (await (await post({ message: 'My brother insulted my wife' })).json()).replies) expect(r.text).toBe('Go.')

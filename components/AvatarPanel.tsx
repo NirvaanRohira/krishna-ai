@@ -11,7 +11,7 @@ import { InputBar } from '@/components/InputBar'
 import { useVoiceConversation, type VoiceState } from '@/hooks/useVoiceConversation'
 import { useLang } from '@/components/LangProvider'
 import {
-  AVATAR_STYLES, DEFAULT_AVATAR_STYLE, DEFAULT_OUTFIT_ID, OUTFITS, loadSavedOutfit, loadSavedStyle, paintedAvatarUrl, rendererFor, saveOutfit, saveStyle,
+  AVATAR_STYLES, DEFAULT_AVATAR_STYLE, DEFAULT_OUTFIT_ID, OUTFITS, loadSavedOutfit, loadSavedStyle, paintedAvatarUrl, paintedFrame, rendererFor, saveOutfit, saveStyle,
   type AvatarStyle,
 } from '@/lib/avatar/config'
 
@@ -96,11 +96,11 @@ export default function AvatarPanel({ onClose, onSend, loading, caption, getAnal
   const renderer = paintedFailed ? '3d' : rendererFor(outfitId, style)
   const paintedUrl = paintedAvatarUrl(outfitId)
 
-  // In 2D poster mode only outfits with a poster image can actually be shown.
-  // Every outfit can be shown: one without a painted version is drawn in 3D.
+  // A painted look can always be shown (whatever style is chosen) while the painted player works.
+  // Otherwise: what the 3D file contains or, in still mode, any look with a poster.
   const selectable = (id: string) => {
     if (renderer === 'painted') return true
-    if (!paintedFailed && style === 'painted' && paintedAvatarUrl(id)) return true
+    if (!paintedFailed && paintedAvatarUrl(id)) return true
     if (available === null) return true
     if (available.length) return available.includes(id)
     return Boolean(OUTFITS.find((o) => o.id === id)?.poster)
@@ -109,7 +109,7 @@ export default function AvatarPanel({ onClose, onSend, loading, caption, getAnal
   return (
     <div className="avatar-panel theme-night" data-testid="avatar-panel">
       {renderer === 'painted' && paintedUrl ? (
-        <PaintedAvatar key={paintedUrl} url={paintedUrl} getAnalyser={getAnalyser} onFail={() => setPaintedFailed(true)} />
+        <PaintedAvatar key={paintedUrl} url={paintedUrl} frame={paintedFrame(outfitId)} getAnalyser={getAnalyser} onFail={() => setPaintedFailed(true)} />
       ) : (
         <KrishnaAvatar
           getAnalyser={getAnalyser}

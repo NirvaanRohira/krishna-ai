@@ -1,4 +1,4 @@
-import { SYSTEM_PROMPT_V3 } from '@/lib/prompts/system_v3'
+import { SYSTEM_PROMPT_V4 } from '@/lib/prompts/system_v4'
 import { parseRef, splitReply } from '@/lib/scripture-page'
 import { MOMENT_NOTES, momentOf } from '@/lib/prompts/moments'
 import { missingGitaVerse } from '@/lib/verses/life'
@@ -35,7 +35,7 @@ const wordsOf = (content: string) => splitReply(content).flatMap((x) => (x.kind 
 /**
  * The note placed right before the reply, where models follow instructions best. Two things are
  * decided here rather than left to the model, because left alone it gets them wrong:
- *  - questions: having asked one, it asks another, and the person never gets an answer;
+ *  - questions: left alone it keeps asking, and the person never gets an answer;
  *  - the verse leaf: it attaches one to everything, or repeats the same verse.
  * What it writes is checked again on the way out (lib/reply-gate.ts).
  */
@@ -48,15 +48,21 @@ export function replyNote(history: Message[], message: string, voice = false, ha
 
   const last = lastReply(history)
   const asked = /[?？]["”’)\s]*$/.test(wordsOf(last))
-  const noQuestion = asked ? ' You asked them something last time, so answer now and ask nothing.' : ''
-  if (voice) return `[Spoken reply: 25 to 60 words, answer first, plain sentences someone would say aloud.${noQuestion} No <page>, no <next>.]`
+  // Two in a row at most ("Where is he?" "And where is your fear?"), then they get the insight.
+  const askedTwice = asked && /[?？]["”’)\s]*$/.test(wordsOf(lastReply(history.slice(0, history.findLastIndex((m) => m.role === 'assistant')))))
+  const question = askedTwice
+    ? ' You have asked them two things, so now use their answers, bring them to the insight, and ask nothing.'
+    : asked
+      ? ' You asked them something last time: use what they answered. Bring them to the insight now, or ask one last small question only if it leads straight there.'
+      : ' If one small concrete question would start them seeing it, ask only that; if what they told you is already enough, answer.'
+  if (voice) return `[Spoken reply: 10 to 25 words for a question, otherwise 30 to 70, in plain sentences someone would say aloud.${question} No <page>, no <next>.]`
 
   const used = [...new Set(history.flatMap((m) => (m.role === 'assistant' ? splitReply(m.content) : []))
     .flatMap((x) => (x.kind === 'page' && x.page.ref ? [shortRef(x.page.ref)] : [])))]
   const leaf = hasPassages && !last.includes('<page')
-    ? ` If something hurts or a real choice is in front of them, and one of the verses found above truly says what you say, add its leaf${used.length ? ` (not ${used.join('; ')}, already shown)` : ''}.`
+    ? ` If something hurts or a real choice is in front of them, and one of the verses found above truly says what you say, add its leaf, but not under a question${used.length ? ` (not ${used.join('; ')}, already shown)` : ''}.`
     : ' No verse leaf this time.'
-  return `[35 to 80 words, fewer for small talk. Answer first, be specific to them, end on the line that lands.${noQuestion}${leaf} Then the <next> line, unless this is grief or a goodbye.]`
+  return `[30 to 90 words, fewer for small talk or a question. Be specific to them; an answer ends on the line that lands.${question}${leaf} Then the <next> line, unless this is grief or a goodbye.]`
 }
 
 /**
@@ -80,7 +86,7 @@ export function buildPrompt(
 
   return [
     // What never changes comes first, so providers can cache it.
-    systemPrompt ?? SYSTEM_PROMPT_V3,
+    systemPrompt ?? SYSTEM_PROMPT_V4,
     CONVERSATION_STARTS,
     historyBlock,
     ...(passages.length

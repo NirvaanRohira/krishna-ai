@@ -24,13 +24,15 @@ export type Outfit = {
   model?: string
   /** The painted 2D-mesh version of this look (a .mavatar archive, played by `mesh-avatar`). */
   painted?: string
+  /** How the painting is cropped: a head-and-shoulders portrait, or a standing figure (default). */
+  frame?: 'portrait' | 'figure'
 }
 
 /**
  * How the avatar is drawn. "painted" is a single illustration that breathes, blinks and talks
  * (mesh-avatar), with drawn mouth and eye shapes (since 15 Nov) so speech looks natural; it's
- * the default for Royal and Pastoral. "3d" is the Blender GLB, offered in the outfit sheet and
- * always used for Divine (which has no painted version).
+ * the default, and the only version of Kanha. "3d" is the Blender GLB, offered in the outfit
+ * sheet and always used for Divine (which has no painted version).
  */
 export type AvatarStyle = 'painted' | '3d'
 export const AVATAR_STYLES: AvatarStyle[] = ['painted', '3d']
@@ -65,15 +67,22 @@ export function rendererFor(outfitId: string, style: AvatarStyle): AvatarStyle {
   return o?.painted ? 'painted' : '3d'
 }
 
+/** How an outfit's painting is cropped on the stage. */
+export function paintedFrame(outfitId: string): 'portrait' | 'figure' {
+  return OUTFITS.find((o) => o.id === outfitId)?.frame ?? 'figure'
+}
+
 /**
- * The model file for an outfit. Each look is its own GLB (no painted glow, so one file serves
+ * The model file for an outfit, or null when that look is painted only (its still portrait is
+ * the fallback, never another look's model). Each look is its own GLB (no painted glow, so one file serves
  * both themes). NEXT_PUBLIC_AVATAR_MODEL_URL overrides everything with a single file whose
  * outfits are `outfit_*` nodes.
  */
-export function avatarModelUrl(outfitId: string): string {
+export function avatarModelUrl(outfitId: string): string | null {
+  const known = OUTFITS.find((x) => x.id === outfitId)
+  if (known && !known.model) return null
   if (process.env.NEXT_PUBLIC_AVATAR_MODEL_URL) return process.env.NEXT_PUBLIC_AVATAR_MODEL_URL
-  const o = OUTFITS.find((x) => x.id === outfitId) ?? OUTFITS.find((x) => x.id === BASE_MODEL_OUTFIT_ID)
-  return o?.model ?? '/avatar/krishna-divine.glb'
+  return (known ?? OUTFITS.find((x) => x.id === BASE_MODEL_OUTFIT_ID))?.model ?? '/avatar/krishna-divine.glb'
 }
 
 /** Outfits that have their own model file (the picker enables these). */
@@ -84,7 +93,8 @@ export const AVATAR_POSTER_URL = '/avatar/poster-divine-v2.webp'
 export const OUTFIT_NODE_PREFIX = 'outfit_'
 
 export const OUTFITS: Outfit[] = [
-  // Royal opens avatar mode (painted); the sheet offers the others, which shows people there's a choice.
+  // Kanha opens avatar mode: a portrait in the soft look of an animated film (Dec 2026), painted only.
+  { id: 'kanha', label: 'Kanha', swatch: 'linear-gradient(135deg,#7f8bb0,#8c3a2c 60%,#e9dcc0)', poster: '/avatar/poster-kanha.webp', thumbnail: '/avatar/outfits/kanha.webp', painted: '/avatar/painted/kanha.mavatar', frame: 'portrait' },
   { id: 'royal', label: 'Royal', swatch: 'linear-gradient(135deg,#1d2a6b,#c9a24a)', poster: '/avatar/poster-royal.webp', thumbnail: '/avatar/outfits/royal.webp', model: '/avatar/krishna-royal.glb', painted: '/avatar/painted/royal.mavatar' },
   // Divine stays the Blender model only: its painted version didn't read as divine. It's still
   // the face of the app (landing page, poster).
@@ -94,10 +104,11 @@ export const OUTFITS: Outfit[] = [
 ]
 
 /** The outfit avatar mode opens on. */
-export const DEFAULT_OUTFIT_ID = 'royal'
+export const DEFAULT_OUTFIT_ID = 'kanha'
 /** The look of a model file that has no `outfit_*` nodes, and the fallback model. */
 export const BASE_MODEL_OUTFIT_ID = 'divine'
-const STORAGE_KEY = 'krishna.outfit'
+// v2: when the Kanha portrait arrived, everyone saw it once, whatever look they had picked before.
+const STORAGE_KEY = 'krishna.outfit.v2'
 
 export function loadSavedOutfit(): string {
   try {

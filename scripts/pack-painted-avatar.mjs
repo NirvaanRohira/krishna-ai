@@ -1,6 +1,7 @@
 // Shrinks a .mavatar exported from Mesh Avatar Studio for the web:
 //   - the full-size base illustration (built/base.png, and built/base_cloth.png when present)
-//     is re-encoded as WebP with alpha (the player decodes images by content, so the name stays);
+//     and the hair mask are re-encoded as WebP (the player decodes images by content, so the
+//     names stay);
 //   - the editing-only files (source.png, source_under.png, thumbnail.png) are left out:
 //     the app never needs them and the original illustration doesn't ship.
 // Everything else (rig, eyes, hair mask, sprites) is copied unchanged, and the result is
@@ -26,7 +27,7 @@ try { sharp = (await import('sharp')).default } catch {
 }
 
 const EDIT_ONLY = new Set(['source.png', 'source_under.png', 'thumbnail.png'])
-const REENCODE = new Set(['built/base.png', 'built/base_cloth.png'])
+const REENCODE = new Set(['built/base.png', 'built/base_cloth.png', 'built/hairmask.png'])
 
 const files = unpackAvatar(readFileSync(input))
 const out = {}

@@ -12,6 +12,8 @@ import { analyseSpectrum } from '@/lib/avatar/lipsync'
 
 type Props = {
   url: string
+  /** A head-and-shoulders portrait fills the stage; a standing figure is cropped at the knees. */
+  frame?: 'portrait' | 'figure'
   getAnalyser: () => AnalyserNode | null
   onFail?: () => void
   onReady?: () => void
@@ -19,8 +21,10 @@ type Props = {
 
 /** How much of the figure (from the top of the image) fills the stage height: down to about the knees. */
 const SHOW = 0.74
+/** A portrait may run past a narrow stage by its empty margins: the hair fills this share of its width. */
+const PORTRAIT_WIDTH = 0.84
 
-export default function PaintedAvatar({ url, getAnalyser, onFail, onReady }: Props) {
+export default function PaintedAvatar({ url, frame = 'figure', getAnalyser, onFail, onReady }: Props) {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [ready, setReady] = useState(false)
@@ -49,15 +53,19 @@ export default function PaintedAvatar({ url, getAnalyser, onFail, onReady }: Pro
         const loaded = await loadMeshAvatar(canvas, url)
         if (disposed) { loaded.destroy(); loaded.package.release(); return }
         avatar = loaded
-        const { width: imgW, height: imgH } = loaded.package.rig.image
+        const { image, view } = loaded.package.rig
+        const imgW = image.width * (1 + 2 * view.padSide)
+        const imgH = image.height * (1 + view.padTop)
+        const show = frame === 'portrait' ? 1 : SHOW
+        const widest = frame === 'portrait' ? 1 / PORTRAIT_WIDTH : 1
 
-        // Frame the figure: the top SHOW of the picture fills the stage height, never wider
-        // than the stage. The canvas is the whole picture; the stage crops the legs.
+        // Frame the picture: its top `show` fills the stage height, no wider than the stage
+        // (a portrait may lose its empty side margins). The stage crops the rest.
         const fit = () => {
           const sw = stage.clientWidth, sh = stage.clientHeight
-          let h = sh / SHOW
+          let h = sh / show
           let w = h * (imgW / imgH)
-          if (w > sw) { w = sw; h = w * (imgH / imgW) }
+          if (w > sw * widest) { w = sw * widest; h = w * (imgH / imgW) }
           canvas.style.width = `${Math.round(w)}px`
           canvas.style.height = `${Math.round(h)}px`
         }
@@ -112,10 +120,10 @@ export default function PaintedAvatar({ url, getAnalyser, onFail, onReady }: Pro
         ;(avatar as unknown as { package?: { release(): void } }).package?.release()
       }
     }
-  }, [url])
+  }, [url, frame])
 
   return (
-    <div ref={stageRef} className="avatar-painted" data-ready={ready ? 'true' : 'false'} aria-hidden="true">
+    <div ref={stageRef} className={`avatar-painted avatar-painted--${frame}`} data-ready={ready ? 'true' : 'false'} aria-hidden="true">
       <canvas ref={canvasRef} />
     </div>
   )

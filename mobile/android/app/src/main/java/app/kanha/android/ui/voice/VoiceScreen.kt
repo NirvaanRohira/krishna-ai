@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
@@ -56,6 +58,7 @@ import app.kanha.core.Disclosure
 import app.kanha.core.Lang
 
 private val OUTFIT_NAMES = mapOf(
+    "kanha" to ("Kanha" to "कान्हा"),
     "royal" to ("Royal" to "राजसी"),
     "divine" to ("Divine" to "दिव्य"),
     "pastoral" to ("Pastoral" to "ग्वाला"),
@@ -111,7 +114,7 @@ fun VoiceScreen(graph: AppGraph, chat: ChatViewModel, lang: Lang, onClose: () ->
             AvatarStage(bridge, outfit, Modifier.fillMaxSize())
         }
 
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             for (id in OUTFIT_IDS) {
                 val (en, hiName) = OUTFIT_NAMES.getValue(id)
                 FilterChip(

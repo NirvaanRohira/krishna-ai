@@ -66,7 +66,7 @@ On ₹199, after 18% GST (₹169), the Razorpay fee (~2%) and app-store fees (15
 ## 5. "AI, not God" (done in this change)
 
 Krishna's face stays. Everywhere it appears, the product now says plainly that this is AI, not God or Krishna:
-- The system prompt says the avatar is an artistic depiction. The model must never claim to be Krishna or divine, and speaks of Krishna in the third person.
+- The system prompt says the avatar is an artistic depiction. Since 24 Dec 2026 replies are written in Krishna's voice, first person, but never claim powers, promise or command in God's name, and say plainly that they are an AI when asked (`docs/REPLY_STYLE.md`).
 - The guardrail's fixed reply to "are you God?" now says: an AI, not God and not Krishna, shown in Krishna's likeness out of reverence.
 - UI: "AI depiction · not divine" on the avatar, an updated disclaimer badge, and onboarding requires ticking "I understand this is an AI, not God or Krishna".
 - Still needed: an **advisory panel** (two or three people from the tradition) to review outfits, animations and prompt changes. Religious-sentiment complaints are the biggest legal and PR risk this product has.

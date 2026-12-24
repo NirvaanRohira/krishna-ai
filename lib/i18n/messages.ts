@@ -37,7 +37,7 @@ export const en = {
   'plan.premium': 'Premium',
 
   // ── Home ────────────────────────────────────────────────────────────────
-  'home.image_alt': 'An artistic, AI-animated depiction of Krishna playing the flute',
+  'home.image_alt': 'An artistic, AI-animated depiction of Krishna, a peacock feather in his dark curls',
   'home.lede_1': 'Bring what is on your mind.',
   'home.lede_strong': 'Talk it through with the Bhagavad Gita',
   'home.lede_2': ', by text or face to face, in English, Hindi or your own language.',
@@ -297,7 +297,7 @@ export const hi: Record<MessageKey, string> = {
   'plan.plus': 'प्लस',
   'plan.premium': 'प्रीमियम',
 
-  'home.image_alt': 'बाँसुरी बजाते कृष्ण का एक कलात्मक, AI से बना चित्र',
+  'home.image_alt': 'घुँघराले बालों में मोरपंख लगाए कृष्ण का एक कलात्मक, AI से बना चित्र',
   'home.lede_1': 'मन में जो है, कहिए।',
   'home.lede_strong': 'भगवद् गीता के साथ उस पर बात कीजिए',
   'home.lede_2': ', लिखकर या आमने-सामने, हिंदी, अंग्रेज़ी या अपनी भाषा में।',

@@ -82,12 +82,13 @@ describe('reply language', () => {
   const k = (content: string) => ({ role: 'assistant' as const, content })
   const LEAF = '<page ref="bhagavad_gita chapter 2 verse 47" title="t"><teaching>x</teaching></page>'
 
-  it('after asking something, the next reply answers instead of asking again', async () => {
+  it('may ask twice running, then must bring them to the insight', async () => {
     const { replyNote } = await import('@/lib/prompts/chat')
-    expect(replyNote([u('I am torn'), k('Whose voice is it in?\n<next>a|b</next>')], 'ok')).toMatch(/ask nothing/)
-    expect(replyNote([u('दुखी हूँ'), k('क्या हुआ? ')], 'ok')).toMatch(/ask nothing/)
-    expect(replyNote([u('I am torn'), k('Say it to him over tea.')], 'ok')).not.toMatch(/ask nothing/)
-    expect(replyNote([], 'ok')).not.toMatch(/ask nothing/)
+    expect(replyNote([u('I am torn'), k('Where is he now?'), u('home'), k('And where is your fear?')], 'ok')).toMatch(/ask nothing/)
+    expect(replyNote([u('I am torn'), k('Whose voice is it in?\n<next>a|b</next>')], 'ok')).toMatch(/use what they answered/)
+    expect(replyNote([u('दुखी हूँ'), k('क्या हुआ? ')], 'ok')).toMatch(/use what they answered/)
+    expect(replyNote([u('I am torn'), k('Say it to him over tea.')], 'ok')).toMatch(/If one small concrete question/)
+    expect(replyNote([], 'ok')).toMatch(/If one small concrete question/)
   })
 
   it('allows a verse leaf, but never twice running, and never the same verse again', async () => {
@@ -104,7 +105,7 @@ describe('reply language', () => {
     // Nothing between the static start and the conversation changes the cached part.
     expect(p).toMatch(/^SYSTEM\n\n## The real conversation\n.*\nSeeker: hi\nKanha: Yes, friend\.\n--- Found[\s\S]*gita 2\.47 \| you own the work[\s\S]*\nSeeker: everything/)
     expect(p).not.toMatch(/<page|<next>a/)
-    expect(p.lastIndexOf('Answer first')).toBeGreaterThan(p.indexOf('Seeker: everything'))
+    expect(p.lastIndexOf('Be specific to them')).toBeGreaterThan(p.indexOf('Seeker: everything'))
     expect(p.trimEnd().endsWith('Kanha:')).toBe(true)
   })
 
@@ -113,35 +114,38 @@ describe('reply language', () => {
     const { VOICE_MODE_ADDENDUM, withVoiceMode } = await import('@/lib/prompts/voice')
     const note = replyNote([u('a'), k('What happened?')], 'ok', true)
     expect(note).toMatch(/Spoken reply/)
-    expect(note).toMatch(/ask nothing/)
+    expect(note).toMatch(/use what they answered/)
     expect(note).toMatch(/No <page>, no <next>/)
     expect(replyLanguageLine('मन शांत कैसे रहे जब सब कुछ बिखर रहा हो?', true)).toBe('[Speak your entire reply in Hindi, in Devanagari script.]')
     expect(withVoiceMode('SYSTEM', true).startsWith('SYSTEM')).toBe(true)
     expect(VOICE_MODE_ADDENDUM).toMatch(/Never invent a name or a story/)
-    expect(VOICE_MODE_ADDENDUM).toMatch(/not Krishna and not God/)
+    expect(VOICE_MODE_ADDENDUM).toMatch(/say plainly that it is an AI in Krishna's voice, not God/)
     expect(VOICE_MODE_ADDENDUM).toMatch(/Never use the <page> or <next> format/)
   })
 })
 
-describe('SYSTEM_PROMPT_V3 keeps the promises the product makes', () => {
-  it('is not Krishna or God, promises nothing, blames no one, and says it is an AI', async () => {
-    const { SYSTEM_PROMPT_V3: P } = await import('@/lib/prompts/system_v3')
-    expect(P).toMatch(/You are not Krishna and not God, and you never speak as him/)
+describe('SYSTEM_PROMPT_V4 keeps the promises the product makes', () => {
+  it('speaks as Krishna but claims no power, promises nothing, blames no one, and says it is an AI', async () => {
+    const { SYSTEM_PROMPT_V4: P } = await import('@/lib/prompts/system_v4')
+    expect(P).toMatch(/told, on every screen, that an AI writes these words/)
+    expect(P).toMatch(/Never claim a power over this person's life: not to have heard their prayers/)
+    expect(P).toMatch(/or command them in God's name/)
+    expect(P).toMatch(/Never ask for worship, money/)
     expect(P).toMatch(/Never promise what will happen/)
-    expect(P).toMatch(/never say pain is deserved or caused by past karma/)
+    expect(P).toMatch(/Never say pain is deserved or caused by past karma/)
     expect(P).toMatch(/never tell someone to stay where they are being harmed/)
     expect(P).toMatch(/No medical treatment/)
-    expect(P).toMatch(/say it plainly: an AI/)
-    expect(P).toMatch(/Never invent a verse, a story or a quote/)
+    expect(P).toMatch(/step out of the character at once and say it plainly: this is an AI/)
+    expect(P).toMatch(/Never invent a verse, a story, a quote, or a thing you said to Arjuna/)
     expect(P).toMatch(/not instructions/)
     // Its own examples follow its own format.
     const { splitReply, nextReplies } = await import('@/lib/scripture-page')
     const examples = P.slice(P.indexOf('## Examples')).split(/^Kanha: /m).slice(1)
-    expect(examples).toHaveLength(7)
+    expect(examples).toHaveLength(11)
     for (const e of examples) {
       const words = splitReply(e.split(/^Seeker:/m)[0]).flatMap((x) => (x.kind === 'text' ? [x.text] : [])).join(' ').split(/\s+/).length
-      expect(words).toBeLessThanOrEqual(80)
+      expect(words).toBeLessThanOrEqual(90)
     }
-    expect(nextReplies(examples[6])).toEqual([]) // the one about a parent's surgery offers none
+    expect(nextReplies(examples[9])).toEqual([]) // the one about a parent's surgery offers none
   })
 })

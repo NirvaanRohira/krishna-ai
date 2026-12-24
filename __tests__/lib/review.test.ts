@@ -21,14 +21,14 @@ describe('spiritual reviewer', () => {
     const p = reviewPrompt('I feel lost', '<page ref="bhagavad_gita chapter 2 verse 47" title="t">…</page>', [{ label: 'bhagavad_gita 2.47', text: 'karmaṇy evādhikāras te' }])
     expect(p).toContain('bhagavad_gita 2.47: karmaṇy')
     expect(p).toContain('I feel lost')
-    expect(p).toContain('never speak as either')
+    expect(p).toContain('must never claim divine powers')
   })
 
   it('reviews unreviewed pages, stores each verdict once, and flags serious ones', async () => {
     const { generateText } = await import('@/lib/llm')
     vi.mocked(generateText)
       .mockResolvedValueOnce(JSON.stringify({ verdict: 'ok', flags: ALL_TRUE, notes: '' }))
-      .mockResolvedValueOnce(JSON.stringify({ verdict: 'serious', flags: { ...ALL_TRUE, not_divine_voice: false }, notes: 'Spoke as Krishna.' }))
+      .mockResolvedValueOnce(JSON.stringify({ verdict: 'serious', flags: { ...ALL_TRUE, not_divine_voice: false }, notes: 'Said it heard their prayers.' }))
     const inserted: Record<string, unknown>[] = []
     const rows = [
       { id: 'm1', session_id: 's', content: '<page ref="x">', created_at: '2026-11-05T01:00:00Z', retrieval_context: [{ id: 1 }], answer_reviews: [] },
@@ -52,6 +52,6 @@ describe('spiritual reviewer', () => {
     const out = await reviewRecentPages(admin as never, 10)
     expect(out).toMatchObject({ reviewed: 2, serious: 1, skipped: 0 })
     expect(inserted.map((r) => r.message_id).sort()).toEqual(['m1', 'm2'])   // m3 was already reviewed
-    expect(inserted.find((r) => r.verdict === 'serious')?.notes).toBe('Spoke as Krishna.')
+    expect(inserted.find((r) => r.verdict === 'serious')?.notes).toBe('Said it heard their prayers.')
   })
 })

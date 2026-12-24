@@ -1,7 +1,8 @@
 'use client'
-import { useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { MessageBubble } from '@/components/MessageBubble'
 import type { TrialReply } from '@/lib/trial'
+import { TRIAL_VOICES, type TrialLang } from '@/lib/trial-voices'
 
 // Owner-only page (private link): the same message answered by several models, names hidden
 // until enough rounds are judged. Picks stay in this browser.
@@ -45,6 +46,57 @@ export function ReplyTrial() {
   if (key === null) return null
   if (!key) return <main className="legal-page"><h1>Reply trial</h1><p>This page opens with a private link.</p></main>
   return <Trial trialKey={key} />
+}
+
+/** The same line in each voice, in English and Hindi. Letters, not names, so the ear decides. */
+function VoiceTrial({ trialKey }: { trialKey: string }) {
+  const audio = useRef<HTMLAudioElement | null>(null)
+  const [playing, setPlaying] = useState('')
+  const [note, setNote] = useState('')
+
+  async function play(voice: string, lang: TrialLang) {
+    audio.current?.pause()
+    const player = new Audio()
+    audio.current = player
+    setPlaying(`${voice}-${lang}`); setNote('')
+    try {
+      const res = await fetch('/api/trial/voice', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-trial-key': trialKey },
+        body: JSON.stringify({ voice, lang }),
+      })
+      if (!res.ok) throw new Error(String(res.status))
+      const url = URL.createObjectURL(await res.blob())
+      const done = () => { URL.revokeObjectURL(url); if (audio.current === player) setPlaying('') }
+      player.onended = done; player.onerror = done
+      if (audio.current !== player) return done() // another voice was tapped meanwhile
+      player.src = url
+      await player.play()
+    } catch {
+      if (audio.current === player) { setPlaying(''); setNote('That voice didn’t play. Please try another.') }
+    }
+  }
+
+  return (
+    <section aria-label="Voices">
+      <h2>Which voice is his?</h2>
+      <p>Each voice says the same lines. Tell me the letter you like best.</p>
+      {TRIAL_VOICES.map((v, i) => {
+        const letter = String.fromCharCode(65 + i)
+        return (
+          <div key={v.id} className="trial__row trial__voice">
+            <span>Voice {letter}{v.id === 'now' ? ' (now)' : ''}</span>
+            {(['en', 'hi'] as const).map((lang) => (
+              <button key={lang} type="button" className="btn-ghost" aria-label={`Voice ${letter}, ${lang === 'en' ? 'English' : 'Hindi'}`} onClick={() => play(v.id, lang)}>
+                {playing === `${v.id}-${lang}` ? 'Playing…' : lang === 'en' ? 'English' : 'Hindi'}
+              </button>
+            ))}
+          </div>
+        )
+      })}
+      {note && <p role="status">{note}</p>}
+    </section>
+  )
 }
 
 function Trial({ trialKey }: { trialKey: string }) {
@@ -164,6 +216,8 @@ function Trial({ trialKey }: { trialKey: string }) {
           <p><button type="button" className="trial__reset" onClick={() => { save([]); setReveal(false); setCopied(false) }}>Start over</button></p>
         </section>
       )}
+
+      <VoiceTrial trialKey={trialKey} />
     </main>
   )
 }

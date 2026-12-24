@@ -2,7 +2,7 @@
 
 The app loads **one GLB file** and handles everything else: lighting, framing, idle motion, blinking, lip-sync and outfit switching (`components/KrishnaAvatar.tsx`). This page is the brief for whoever builds that file. Hand it to the 3D artist as-is.
 
-Reference art: `public/avatar/poster-divine-v2.webp` (the "Divine" look). Outfits in the alpha: **Divine, Royal, Pastoral** (Fusion is out).
+Reference art: `public/avatar/poster-divine-v2.webp` (the "Divine" look). Looks: **Kanha** (default, painted only, below), Divine, Royal, Pastoral (Fusion is out).
 
 > The default avatar is the **painted** one for Royal and Pastoral (with drawn mouth and eye
 > shapes since 15 Nov); Divine is always the **3D** Blender model, and 3D is an option in the
@@ -68,7 +68,23 @@ Starting prompt to paste into that session (the full version, with the four outf
 
 Check the result at `/avatar-preview` (`npm run dev`), then commit `public/avatar/krishna.glb`.
 
-## What's live now (alpha): the painted avatar (default) and the 2.5D cut-outs
+## Kanha, the portrait (default since 24 Dec 2026)
+
+The owner's reference was a reel in a soft animated-film style: slate-blue skin, loose dark curls, no
+crown, muted light. This portrait is our own, generated with Canva from a written description (no
+frame of the reel was used or uploaded), then rigged in Mesh Avatar Studio.
+
+- **Files:** `public/avatar/painted/kanha.mavatar` (565 KB, 1320 x 1752), `poster-kanha*.webp/avif` (landing
+  page and the still fallback), `outfits/kanha.webp` (picker). It has no 3D version: a phone that can't
+  play it shows the still portrait.
+- **Drawn shapes:** seven edits of the same picture (eyes closed, half, smiling; mouth a, a-half, i, o),
+  aligned to the original to about half a pixel and used only inside the eye and mouth areas.
+- **Framing:** `frame: 'portrait'` in `lib/avatar/config.ts`. It stands on the bottom of the stage, and its shoulders
+  fade out (`.avatar-painted--portrait`).
+- **Saved choices:** the storage key changed (`krishna.outfit.v2`, and `outfit_v2` on Android), so everyone opens on it once.
+- Before a big launch, have someone from the tradition look at it (tilak, garland, ornaments).
+
+## The other looks (alpha): the painted avatar (default) and the 2.5D cut-outs
 
 Avatar mode has two styles, switched in the outfit sheet (**Painted** / **3D**), remembered per
 device. **Painted is the default again since 15 Nov**: the first painted files had no drawn
@@ -90,10 +106,10 @@ listens again afterwards. Tapping the orb interrupts him (the rest of that reply
 silent), sends early, or pauses. Typing is behind the keyboard button, and shown
 automatically where the browser has no speech recognition or the mic is refused.
 
-Avatar mode **opens on Royal**; the outfit sheet offers Divine and Pastoral (which also shows
+Avatar mode opens on Kanha (above); the outfit sheet also offers Royal, Divine and Pastoral (which also shows
 people there's a choice). **Divine is the Blender model only**: its painted version (the flute
-art, glowing red-orange eyes) read as unsettling rather than divine and was removed. Divine is
-still the face of the landing page.
+art, glowing red-orange eyes) read as unsettling rather than divine and was removed. The
+landing page shows Kanha since 24 Dec 2026.
 
 ### Painted (`mesh-avatar`, default)
 

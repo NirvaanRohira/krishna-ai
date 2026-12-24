@@ -4,18 +4,18 @@ import { join } from 'node:path'
 import { unpackAvatar, validateAvatarFiles } from 'mesh-avatar'
 import {
   OUTFITS, loadSavedOutfit, saveOutfit, outfitsPresentInModel, DEFAULT_OUTFIT_ID, BASE_MODEL_OUTFIT_ID, avatarModelUrl, outfitsWithModels,
-  loadSavedStyle, saveStyle, paintedAvatarUrl, rendererFor, DEFAULT_AVATAR_STYLE,
+  loadSavedStyle, saveStyle, paintedAvatarUrl, paintedFrame, rendererFor, DEFAULT_AVATAR_STYLE,
 } from '@/lib/avatar/config'
 
 describe('avatar config', () => {
   beforeEach(() => window.localStorage.clear())
 
-  it('ships the alpha outfits, Royal first (Fusion is out of the alpha)', () => {
-    expect(OUTFITS.map((o) => o.id)).toEqual(['royal', 'divine', 'pastoral'])
+  it('ships the outfits, Kanha first (Fusion is out of the alpha)', () => {
+    expect(OUTFITS.map((o) => o.id)).toEqual(['kanha', 'royal', 'divine', 'pastoral'])
   })
 
-  it('avatar mode opens on Royal; Divine stays the base model look', () => {
-    expect(DEFAULT_OUTFIT_ID).toBe('royal')
+  it('avatar mode opens on Kanha; Divine stays the base model look', () => {
+    expect(DEFAULT_OUTFIT_ID).toBe('kanha')
     expect(BASE_MODEL_OUTFIT_ID).toBe('divine')
   })
 
@@ -23,8 +23,13 @@ describe('avatar config', () => {
     expect(loadSavedOutfit()).toBe(DEFAULT_OUTFIT_ID)
     saveOutfit('royal')
     expect(loadSavedOutfit()).toBe('royal')
-    window.localStorage.setItem('krishna.outfit', 'nonexistent')
+    window.localStorage.setItem('krishna.outfit.v2', 'nonexistent')
     expect(loadSavedOutfit()).toBe(DEFAULT_OUTFIT_ID)
+  })
+
+  it('everyone sees the new Kanha once, whatever they had picked before it arrived', () => {
+    window.localStorage.setItem('krishna.outfit', 'pastoral')
+    expect(loadSavedOutfit()).toBe('kanha')
   })
 
   it('detects which outfits a GLB actually contains from its node names', () => {
@@ -40,6 +45,8 @@ describe('avatar config', () => {
     expect(avatarModelUrl('royal')).toBe('/avatar/krishna-royal.glb')
     expect(avatarModelUrl('pastoral')).toBe('/avatar/krishna-pastoral.glb')
     expect(avatarModelUrl('fusion')).toBe('/avatar/krishna-divine.glb') // unknown → the default look
+    // Kanha is painted only: no model, and never another look's model in his place.
+    expect(avatarModelUrl('kanha')).toBeNull()
     expect(outfitsWithModels()).toEqual(['royal', 'divine', 'pastoral'])
   })
 
@@ -52,7 +59,7 @@ describe('avatar config', () => {
     expect(loadSavedStyle()).toBe('painted')
   })
 
-  it('the painted Royal and Pastoral carry drawn mouth and eye shapes (natural lip-sync)', () => {
+  it('the painted looks carry drawn mouth and eye shapes (natural lip-sync)', () => {
     for (const o of OUTFITS.filter((x) => x.painted)) {
       const files = unpackAvatar(new Uint8Array(readFileSync(join(process.cwd(), 'public', o.painted!))))
       for (const v of ['mouth_a', 'mouth_a_half', 'mouth_i', 'mouth_o', 'eyes_closed_0', 'eyes_half_0', 'eyes_smile_0']) {
@@ -62,6 +69,9 @@ describe('avatar config', () => {
   })
 
   it('draws each outfit with the chosen style, and falls back to what the outfit has', () => {
+    expect(rendererFor('kanha', '3d')).toBe('painted')
+    expect(paintedFrame('kanha')).toBe('portrait')
+    expect(paintedFrame('royal')).toBe('figure')
     expect(rendererFor('royal', 'painted')).toBe('painted')
     expect(rendererFor('royal', '3d')).toBe('3d')
     expect(paintedAvatarUrl('pastoral')).toBe('/avatar/painted/pastoral.mavatar')
@@ -72,9 +82,9 @@ describe('avatar config', () => {
     expect(rendererFor('fusion', 'painted')).toBe('3d')
   })
 
-  it('every outfit has a picture for the picker and a model on disk, and its painted file if any', () => {
+  it('every outfit has a picture for the picker, and a model or a painted file, all on disk', () => {
     for (const o of OUTFITS) {
-      for (const f of [o.thumbnail ?? o.poster, o.model, ...(o.painted ? [o.painted] : [])]) {
+      for (const f of [o.thumbnail ?? o.poster, o.model ?? o.painted, o.painted ?? o.model]) {
         expect(f, `${o.id}`).toBeTruthy()
         expect(existsSync(join(process.cwd(), 'public', f!)), f).toBe(true)
       }

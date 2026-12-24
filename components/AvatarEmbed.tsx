@@ -8,14 +8,14 @@
 //                                      finishes (or fails). No 'started' in time: the app plays
 //                                      the audio itself (some WebViews block page audio).
 //   kanhaAvatar.stop()               silences him at once (the person tapped to interrupt)
-//   kanhaAvatar.setOutfit(id)        royal | pastoral | divine
+//   kanhaAvatar.setOutfit(id)        kanha | royal | pastoral | divine
 //   on load                          → {type:'ready'}; if the painted player can't start, 3D takes over
 //
 // The audio goes through an AnalyserNode, exactly as on the website, so lip-sync is identical.
 
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { OUTFITS, DEFAULT_AVATAR_STYLE, paintedAvatarUrl, rendererFor } from '@/lib/avatar/config'
+import { OUTFITS, DEFAULT_AVATAR_STYLE, paintedAvatarUrl, paintedFrame, rendererFor } from '@/lib/avatar/config'
 
 const KrishnaAvatar = dynamic(() => import('@/components/KrishnaAvatar'), { ssr: false })
 const PaintedAvatar = dynamic(() => import('@/components/PaintedAvatar'), { ssr: false })
@@ -107,7 +107,7 @@ export default function AvatarEmbed({ initialOutfit }: { initialOutfit: string }
   return (
     <div className="avatar-panel avatar-embed theme-night">
       {renderer === 'painted' && paintedUrl ? (
-        <PaintedAvatar key={paintedUrl} url={paintedUrl} getAnalyser={getAnalyser} onFail={() => setPaintedFailed(true)} />
+        <PaintedAvatar key={paintedUrl} url={paintedUrl} frame={paintedFrame(outfit)} getAnalyser={getAnalyser} onFail={() => setPaintedFailed(true)} />
       ) : (
         <KrishnaAvatar getAnalyser={getAnalyser} outfitId={outfit} />
       )}

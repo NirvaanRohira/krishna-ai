@@ -156,7 +156,7 @@ word (`KanhaError.Limit`: the server's own text from `lib/quota.ts`, only for `c
 - **Speaking:** the reply is cut into sentences as it streams (`core/SpokenSentences`, a port of
   the website's queue), each voiced by `/api/tts` one sentence ahead of the one playing. Captions
   show the sentence being spoken. Voice quotas give the server's own message.
-- **The avatar:** the website's own players (painted for Royal and Pastoral, the Blender model
+- **The avatar:** the website's own players (painted for Kanha, Royal and Pastoral, the Blender model
   for Divine), in a WebView showing `/embed/avatar`. The app sends each sentence's audio to the
   page, which plays it through an `AnalyserNode` so the mouth moves exactly as on the website.
   - The WebView loads only that page (every other link is refused) and has no file or content
@@ -165,7 +165,7 @@ word (`KanhaError.Limit`: the server's own text from `lib/quota.ts`, only for `c
     (`WebViewCompat.addWebMessageListener`).
   - If page audio doesn't start within 4 seconds (an old WebView, autoplay blocked, offline), the
     app plays the voice itself with `MediaPlayer` and the avatar just breathes and blinks.
-- The outfit picker (Royal, Divine, Pastoral) is remembered. The AI label ("AI depiction · not
+- The outfit picker (Kanha, Royal, Divine, Pastoral; opens on Kanha since 0.6.0) is remembered. The AI label ("AI depiction · not
   divine", and the full line) stays on screen.
 - Voice turns are part of the same conversation as Talk, so they show in Talk and Conversations.
 

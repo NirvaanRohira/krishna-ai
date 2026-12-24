@@ -65,8 +65,8 @@ async function askPatiently({ provider, model, body }: Contestant, prompt: strin
 }
 
 /** Every model answers the same prompt, through the same checks as the real chat, in random order. */
-export async function compareReplies(message: string, lang: 'en' | 'hi', passages: Passage[]): Promise<TrialReply[]> {
-  const prompt = buildPrompt(passages, [], message)
+export async function compareReplies(message: string, lang: 'en' | 'hi', passages: Passage[], history: { role: 'user' | 'assistant'; content: string }[] = []): Promise<TrialReply[]> {
+  const prompt = buildPrompt(passages, history, message)
   const moment = momentOf(message)
   const skip: ContestantId = process.env.OPENROUTER_API_KEY ? 'dsflash' : 'dsus'
   const ids = (Object.keys(CONTESTANTS) as ContestantId[]).filter((id) => id !== skip)

@@ -349,7 +349,7 @@ p { text-wrap: pretty; }
   position: absolute;
   left: 50%;
   bottom: 0;
-  width: min(74vw, 25rem);
+  width: min(78vw, 28rem);
   height: 100%;
   transform: translateX(-50%);
   border-radius: 999px 999px 18px 18px;
@@ -362,13 +362,14 @@ p { text-wrap: pretty; }
   z-index: 1;
   position: relative;
   align-self: flex-end;
+  /* As wide as the arch, standing on its sill; the shoulders are cropped by the arch's sides. */
+  width: min(78vw, 28rem);
   height: 93%;   /* headroom so the peacock feather sits inside the arch */
-  width: auto;
   object-fit: contain;
-  /* poster-divine-v2 has a real transparent background; this only softens the edges and feet. */
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent), linear-gradient(to bottom, #000 82%, transparent);
+  object-position: bottom;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, #000 74%, transparent);
   -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent), linear-gradient(to bottom, #000 82%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent), linear-gradient(to bottom, #000 74%, transparent);
   mask-composite: intersect;
   user-select: none;
 }
@@ -416,7 +417,7 @@ p { text-wrap: pretty; }
 @media (min-width: 900px) {
   .landing-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); gap: 3rem; min-height: 100dvh; padding: 2rem 2.5rem; }
   .landing-copy { order: -1; }
-  .landing-figure { height: 88dvh; }
+  .landing-figure { height: min(78dvh, 42rem); }
 }
 
 /* Desktop (1100px and up): use the width. The hero gets room and reading-size text; below it,
@@ -428,7 +429,7 @@ p { text-wrap: pretty; }
   .landing-begin { min-height: 56px; padding: 0 2rem; font-size: 1.0625rem; }
   .landing-disclaimer { font-size: 0.875rem; max-width: 32rem; }
   .landing-figure::before { width: min(40vw, 36rem); }
-  .landing-figure::after { width: min(30vw, 28rem); }
+  .landing-figure::after, .landing-figure img { width: min(30vw, 28rem); }
 
   .landing-journey { max-width: 84rem; padding: 5rem 4rem 6rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 4rem; align-items: start; }
   .landing-journey h2 { font-size: 3rem; max-width: 32rem; }
@@ -775,6 +776,20 @@ p { text-wrap: pretty; }
 }
 .avatar-painted[data-ready='true'] { opacity: 1; }
 .avatar-painted canvas { display: block; flex: 0 0 auto; }
+/* The portrait stands on the bottom edge and its shoulders melt into the night, so the painting
+   never ends in a straight cut; the light behind him lifts the dark curls off the stage. */
+.avatar-painted--portrait {
+  align-items: flex-end;
+  background:
+    radial-gradient(min(60%, 22rem) 34% at 50% 34%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 78%),
+    radial-gradient(min(90%, 38rem) 52% at 50% 42%, var(--stage-glow), transparent 78%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 98%);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent 98%);
+}
+.avatar-painted--portrait canvas {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 13%, #000 87%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 13%, #000 87%, transparent);
+}
 @media (prefers-reduced-motion: reduce) { .avatar-painted { transition: none; } }
 
 .avatar-poster {
@@ -1227,6 +1242,9 @@ button.verse-leaf__head { cursor: pointer; }
 .trial__form { display: flex; flex-direction: column; gap: 8px; margin: 24px 0; }
 .trial__form textarea { width: 100%; padding: 12px 16px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--bg); color: var(--ink); font: inherit; resize: vertical; }
 .trial__row { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+/* Voices line up in columns: the letter, then the two buttons. */
+.trial__voice { align-items: center; margin: 8px 0; }
+.trial__voice > span { min-width: 7.5rem; }
 .trial__note { white-space: pre-line; }
 .trial__pair { display: grid; gap: 24px; }
 .trial__pair .message-bubble { max-width: none; }

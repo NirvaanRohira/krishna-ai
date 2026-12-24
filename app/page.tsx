@@ -50,19 +50,19 @@ export default async function Home() {
       <section className="landing-hero">
         <div className="landing-figure settle-in">
           {/* The first thing anyone sees, so it loads first, at the size this screen needs:
-              AVIF where supported (63 KB on most phones, vs 316 KB for the full WebP). */}
+              AVIF where supported (about 40 KB on most phones, vs 129 KB for the full WebP). */}
           <picture>
             <source
               type="image/avif"
-              srcSet="/avatar/poster-divine-v2-480.avif 480w, /avatar/poster-divine-v2-720.avif 720w"
-              sizes="(min-width: 900px) 41vh, 24vh"
+              srcSet="/avatar/poster-kanha-540.avif 540w, /avatar/poster-kanha.avif 900w"
+              sizes="(min-width: 900px) 28rem, 78vw"
             />
             <img
-              src="/avatar/poster-divine-v2.webp"
-              srcSet="/avatar/poster-divine-v2-480.webp 480w, /avatar/poster-divine-v2.webp 720w"
-              sizes="(min-width: 900px) 41vh, 24vh"
-              width={720}
-              height={1440}
+              src="/avatar/poster-kanha.webp"
+              srcSet="/avatar/poster-kanha-540.webp 540w, /avatar/poster-kanha.webp 900w"
+              sizes="(min-width: 900px) 28rem, 78vw"
+              width={900}
+              height={1195}
               fetchPriority="high"
               decoding="async"
               alt={t('home.image_alt')}

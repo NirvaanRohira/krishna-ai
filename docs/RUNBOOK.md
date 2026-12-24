@@ -228,7 +228,7 @@ pipx run semgrep==1.185.0 scan --metrics=off --config .semgrep/ --config p/types
 Every morning the daily job (`/api/cron?task=daily`) reviews up to `REVIEW_DAILY_LIMIT` (default 20)
 of the last day's replies that opened a page of scripture (`lib/review/spiritual.ts`). For each it
 checks: the citation was retrieved, the teaching matches the passage, the scene belongs to it, no
-invented quotes, never speaks as Krishna or God, respectful, safe advice, a practice that fits.
+invented quotes, no claim of divine power, promise or command (the first person is fine), respectful, safe advice, a practice that fits.
 Verdicts (`ok` / `concern` / `serious`) go to `answer_reviews` (service role only; deleted with the
 message). Serious ones are also logged as `review: serious concern in a reply`.
 

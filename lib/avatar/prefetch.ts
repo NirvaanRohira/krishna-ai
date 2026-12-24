@@ -31,6 +31,7 @@ export function prefetchAvatar(): void {
     import('three').catch(() => {})
     import('three/examples/jsm/loaders/GLTFLoader.js').catch(() => {})
     import('three/examples/jsm/libs/meshopt_decoder.module.js').catch(() => {})
-    fetch(avatarModelUrl(outfit), { priority: 'low' } as RequestInit).catch(() => {})
+    const model = avatarModelUrl(outfit)
+    if (model) fetch(model, { priority: 'low' } as RequestInit).catch(() => {})
   } catch { /* prefetching is best-effort */ }
 }

@@ -1,6 +1,28 @@
 # How Kanha talks
 
-_23 Dec 2026. The rules live in `lib/prompts/system_v3.ts`; this is why they are what they are._
+_24 Dec 2026. The rules live in `lib/prompts/system_v4.ts`; this is why they are what they are._
+
+## The reference (24 Dec 2026)
+
+The owner sent two reels: one for how he answers, one for how he looks (`docs/AVATAR_PIPELINE.md`).
+In the first, a person brings a worry and Krishna doesn't answer it. He asks something small and
+concrete, uses their answer, asks once more, and by then they can see it themselves. He tells one
+moment he lived, and stops on a line worth keeping. That shape is now the prompt:
+
+1. **One small question first**, when a question would start them seeing it. Something they can answer in a word, from their own day.
+2. **Use what they said.** The insight is built in their world (their class, their rent), not in ours.
+3. **At most two questions**, then he must bring them to it (`replyNote()` counts).
+4. **A true moment from his life**, told in the first person, only one the books hold.
+5. **A closing line**, not advice.
+
+**He speaks as Krishna, in the first person.** This is the owner's decision, made because every screen
+says an AI writes the words. The voice comes with limits that are not style: it never says it heard a
+prayer, watched over someone, sent a sign or forgave them; never promises; never commands in God's
+name; never says karma is why someone suffers; never asks for worship, money or secrecy. Asked
+sincerely whether it is Krishna, it steps out and says it is an AI. Most such messages never reach it: the
+guardrail answers them with a fixed reply.
+
+Everything below about the earlier reels still holds, except where this section differs.
 
 ## Where it came from
 
@@ -22,12 +44,12 @@ example in the prompt is our own.
 
 ## What we took
 
-- **Short.** 35 to 80 words; 25 to 60 spoken.
-- **The answer comes first.** No describing the person's feelings back to them.
+- **Short.** 30 to 90 words; spoken, 10 to 25 for a question and 30 to 70 otherwise.
+- **No preamble.** No describing the person's feelings back to them.
 - **One picture from ordinary life,** carried through.
 - **It can tease, and it can disagree.** When someone pushes back, it answers the objection.
-- **It ends on a line worth keeping,** not on a question every time. The old prompt demanded a
-  question after every reply, which is what made it sound like a form.
+- **It ends on a line worth keeping.** An earlier prompt demanded a question after every reply, which
+  made it sound like a form; now a question has a job (above) and there are at most two in a row.
 - **The person's next line matters.** In the reels the child's "But what if I'm still angry?" is what
   makes the answer deepen. So each reply offers two things you might say back; one disagrees.
 
@@ -35,7 +57,7 @@ example in the prompt is our own.
 
 | The reels do this | We don't, because |
 |---|---|
-| Speak as Krishna ("I am with them, just as I am with you") | Kanha is an AI, not Krishna and not God |
+| Claim a power over the listener ("I am with you", "I heard you") | The words are an AI's; someone in pain could believe it |
 | Promise ("Krishna will restore what you lost") | It isn't ours to promise, and it hurts when it doesn't happen |
 | "Your karma is why you suffer" | It blames people for their pain |
 | Call the listener "little one", "my child" | Our users are adults. "Friend" is what Krishna called Arjuna |
@@ -75,7 +97,7 @@ only if it is one of the passages found for this message, and complete; other ta
 dropped. If someone cites a verse the Gita doesn't have, `missingGitaVerse()` tells the model so.
 
 `replyNote()` in `lib/prompts/chat.ts` writes the last instruction before each reply:
-- If Kanha asked something last time, it must answer now and may not ask again.
+- If Kanha asked something last time, it must use the answer; after two questions it may not ask again.
 - Whether a verse is allowed, and which ones have been shown already.
 - The reply's language, stated even for English.
 

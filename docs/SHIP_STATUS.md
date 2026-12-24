@@ -19,7 +19,7 @@ Status key: ✅ done in repo · 🟡 partial · ❌ not done. Statuses are as of
 
 ## 0. Non-negotiables (every change)
 
-- **MUST** keep the AI-not-God framing everywhere Krishna appears. The avatar is "an artistic, AI-animated depiction". The model must never claim to be Krishna, God, an avatar or divine, and must speak of Krishna in the third person. Don't weaken `lib/prompts/system_v2.ts` (§ "How you appear"), `DIVINITY_CLAIM` in `lib/guardrails/`, or the UI labels (`DisclaimerBadge`, `.avatar-ai-label`). ✅
+- **MUST** keep the AI-not-God framing everywhere Krishna appears. The avatar is "an artistic, AI-animated depiction". Replies speak in Krishna's voice, first person (the owner's decision, 24 Dec 2026), and say they are an AI when sincerely asked; they never claim powers over the person, promise outcomes, command in God's name or blame karma. Don't weaken `lib/prompts/system_v4.ts` (§ "What this voice must never do"), `DIVINITY_CLAIM` in `lib/guardrails/`, or the UI labels (`DisclaimerBadge`, `.avatar-ai-label`). ✅
 - **MUST NOT** send internal error text (provider, DB, stack) to the client. Log it with `console.error('[area] …', err)` and return a generic message. ✅ chat, onboarding, account
 - **MUST** authenticate with `supabase.auth.getUser()` (never `getSession()` on the server) and use the **user-scoped** client so RLS applies. The service-role key is allowed **only** in `app/api/account/delete`. ✅
 - **MUST** validate every input on the server: type, length and enum. Never trust client-sent IDs, roles, prices or history. ✅ chat/tts/onboarding · ❌ add zod schemas for every route

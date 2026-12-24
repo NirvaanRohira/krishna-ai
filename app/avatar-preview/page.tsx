@@ -9,7 +9,7 @@ import { notFound } from 'next/navigation'
 import KrishnaAvatar from '@/components/KrishnaAvatar'
 import PaintedAvatar from '@/components/PaintedAvatar'
 import AvatarPanel from '@/components/AvatarPanel'
-import { DEFAULT_OUTFIT_ID, OUTFITS, paintedAvatarUrl, rendererFor, type AvatarStyle } from '@/lib/avatar/config'
+import { DEFAULT_OUTFIT_ID, OUTFITS, paintedAvatarUrl, paintedFrame, rendererFor, type AvatarStyle } from '@/lib/avatar/config'
 
 export default function AvatarPreview() {
   if (process.env.NODE_ENV === 'production') notFound()
@@ -76,7 +76,7 @@ export default function AvatarPreview() {
   return (
     <main style={{ position: 'fixed', inset: 0, background: 'radial-gradient(60% 45% at 50% 38%, var(--stage-glow), transparent 70%), linear-gradient(var(--night-1), var(--night-0))' }}>
       {renderer === 'painted' && painted ? (
-        <PaintedAvatar key={painted} url={painted} getAnalyser={getAnalyser} onReady={() => setInfo('painted')} onFail={() => setInfo('painted failed')} />
+        <PaintedAvatar key={painted} url={painted} frame={paintedFrame(outfitId)} getAnalyser={getAnalyser} onReady={() => setInfo('painted')} onFail={() => setInfo('painted failed')} />
       ) : (
         <KrishnaAvatar
           getAnalyser={getAnalyser}

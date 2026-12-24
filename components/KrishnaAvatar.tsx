@@ -52,6 +52,8 @@ export default function KrishnaAvatar({ getAnalyser, outfitId, onModelInfo }: Pr
       // A new outfit: show the glow again while its model loads, then fade it in.
       setMode('loading')
       try {
+        // A painted-only look has no model: its still portrait takes over (the catch below).
+        if (!modelUrl) throw new Error('no 3D model for this look')
         const THREE = await import('three')
         const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
         const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js')

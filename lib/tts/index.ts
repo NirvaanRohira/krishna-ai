@@ -18,6 +18,8 @@ export type TTSOptions = {
   locale?: string
   /** Voice tier. Only Google has two tiers; other providers ignore it. */
   quality?: 'standard' | 'hd'
+  /** Google only: an exact voice, for the owner's listening test (lib/trial-voices.ts). */
+  voice?: { name: string; rate?: number; pitch?: number }
 }
 type Synth = (text: string, opts: TTSOptions) => Promise<TTSResult>
 
@@ -55,7 +57,7 @@ export function googleVoiceFor(locale?: string, quality: VoiceQuality = 'standar
 const synthGoogle: Synth = async (text, opts) => {
   const key = process.env.GOOGLE_TTS_API_KEY ?? process.env.GEMINI_API_KEY
   if (!key) throw new Error('GOOGLE_TTS_API_KEY not set')
-  const voiceName = googleVoiceFor(opts.locale, opts.quality)
+  const voiceName = opts.voice?.name ?? googleVoiceFor(opts.locale, opts.quality)
   const languageCode = voiceName.slice(0, 5) // "en-IN" / "hi-IN"
   // Key goes in a header, not the URL, so it never lands in proxy/access logs.
   const res = await fetchWithTimeout('https://texttospeech.googleapis.com/v1/text:synthesize', {
@@ -65,7 +67,7 @@ const synthGoogle: Synth = async (text, opts) => {
       input: { text },
       voice: { languageCode, name: voiceName },
       // A little slower than default: unhurried, like someone sitting with you.
-      audioConfig: { audioEncoding: 'MP3', speakingRate: Number(process.env.GOOGLE_TTS_RATE) || 0.9 },
+      audioConfig: { audioEncoding: 'MP3', speakingRate: opts.voice?.rate ?? (Number(process.env.GOOGLE_TTS_RATE) || 0.9), ...(opts.voice?.pitch ? { pitch: opts.voice.pitch } : {}) },
     }),
   })
   if (!res.ok) throw new HttpError(res.status, `Google TTS ${res.status}`)

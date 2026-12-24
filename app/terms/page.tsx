@@ -12,7 +12,7 @@ export default function TermsPage() {
       <p className="legal-draft">Draft version {TERMS_VERSION}. Pending legal review; not yet final.</p>
 
       <h2>What this is</h2>
-      <p>An AI companion for reflecting on the Bhagavad Gita and related texts. It is <strong>software</strong>. It is not God, not Krishna, not a guru, and not a religious authority. The Krishna figure is an artistic depiction, made with respect for the tradition.</p>
+      <p>An AI companion for reflecting on the Bhagavad Gita and related texts. It is <strong>software</strong>. It is not God, not Krishna, not a guru, and not a religious authority. The Krishna figure is an artistic depiction, made with respect for the tradition. Replies are written in Krishna&apos;s voice, in the first person, as a way of telling: an AI writes them, and they are not his words or his promises.</p>
 
       <h2>Not professional advice</h2>
       <p>Nothing here is medical, mental-health, legal or financial advice. If you are in crisis, call iCall on 9152987821, Tele-MANAS on 14416, or emergency services on 112.</p>
