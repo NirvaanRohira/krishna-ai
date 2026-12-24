@@ -27,6 +27,7 @@ export type Turn = {
 
 const TRIES = 2 // rewrites after the first draft
 const MOST_OF_IT = 0.6 // enough of the first draft passed: show that much and don't write it again
+const SHORTEST = 60 // "In one telling, yes." is no answer
 const LAST_START_MS = 20_000 // no new draft after this long: the person is waiting
 
 /** Said when an answer can't be stood behind. Written by us, so it needs no check. */
@@ -78,7 +79,7 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
     const safe = verdict.safe.slice(sent.length).trimEnd()
     const next = draft.match(/<next>[\s\S]*$/i)?.[0] ?? ''
     // One checker finding a true answer thin is no reason to refuse it.
-    const good = kind === 'texts' && verdict.answers && verdict.proven && safe !== ''
+    const good = kind === 'texts' && verdict.answers && verdict.proven && safe !== '' && (verdict.onlyCard || safe.length === draft.replace(next, '').trimEnd().length || safe.length >= SHORTEST)
     if (good && (verdict.onlyCard || last || verdict.safe.length >= MOST_OF_IT * (sent + draft).replace(/<next>[\s\S]*$|<page[\s\S]*<\/page>/gi, '').length)) return done(`${safe}${next && `\n${next}`}`, i, 'cut short')
 
     // With no checker answering, another draft about the books could not be checked either.

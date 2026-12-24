@@ -27,6 +27,7 @@ const QWEN: Choice = { provider: 'groq', model: 'qwen/qwen3.8-27b' }
 export const reviewers = (): Choice[] => [GPT_OSS, ...(process.env.OPENROUTER_API_KEY ? [DEEPSEEK] : [])]
 
 type Checker = Choice & { body: Record<string, unknown> }
+// Little thinking: medium took 7 to 9 seconds a check. Run scripts/eval_check.ts after changing it.
 // Room to think before the answer: at the usual limit a long check was cut off in the middle.
 const ROOM = { max_tokens: 4000 }
 
@@ -37,10 +38,10 @@ const ROOM = { max_tokens: 4000 }
 export function checkers(): Checker[][] {
   const groq: Checker = { ...GPT_OSS, body: { ...ROOM, reasoning_effort: 'medium' } }
   if (!process.env.OPENROUTER_API_KEY) return [[groq]]
-  const baseten: Checker = { provider: 'gpt-oss-us', model: GPT_OSS.model, body: { ...ROOM, reasoning: { effort: 'medium' } } }
+  const baseten: Checker = { provider: 'gpt-oss-us', model: GPT_OSS.model, body: { ...ROOM, reasoning: { effort: 'low' } } }
   return [
     // Both must answer (lib/check/verify.ts), so a busy one is asked again, and then a third maker's model.
-    [baseten, groq, baseten, { ...QWEN, body: { ...ROOM, reasoning_effort: 'none' } }],
+    [baseten, baseten, groq, { ...QWEN, body: { ...ROOM, reasoning_effort: 'none' } }],
     [{ ...DEEPSEEK, body: ROOM }, { ...DEEPSEEK, body: ROOM }],
   ]
 }

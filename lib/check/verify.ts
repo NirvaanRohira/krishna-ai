@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { mentionsBooks, sentences } from '@/lib/check/claims'
+import { mentionsBooks, saysBooksDoNot, sentences } from '@/lib/check/claims'
 import { detectLanguage } from '@/lib/language'
 import { askModel, classify, errorCode } from '@/lib/llm'
 import { log } from '@/lib/log'
@@ -31,7 +31,7 @@ export type Verdict = {
 }
 
 const ONE_CHECK_MS = 18_000 // for all of one checker's models together
-const CHECK_TIMEOUT_MS = 12_000
+const CHECK_TIMEOUT_MS = 9_000
 const MAX_CLAIMS = 4
 const PER_CLAIM = 4
 
@@ -91,7 +91,7 @@ async function evidenceFor(supabase: SupabaseClient, reply: string, found: Passa
   return [...all.values()]
 }
 
-export function checkPrompt(question: string, reply: string, kind: Kind, evidence: Passage[]): { prompt: string; lines: number } {
+export function checkPrompt(question: string, reply: string, kind: Kind, evidence: Passage[]): { prompt: string; library: string[] } {
   const library = [
     ...BASICS,
     ...MOMENTS_LIVED,
@@ -112,7 +112,7 @@ For each numbered sentence, first write in plain English what it says about the 
 - "none": it states nothing about the books. That covers advice, questions, greetings, comparisons, words about this person's own life, a remark about what the story shows, and saying what he himself does not know or have ("I am not certain", "I will not guess", "the passages I have do not cover this").
 - "backed": everything it states about the books is in the library: the same person did, said or was the same thing, or the book says the same thing. Plainer words, a summary, or only part of a line are fine. "by" lists the numbers of the lines.
 - "against": a library line says otherwise, or the person, the speaker, the order, the number or the verse reference is wrong.
-- "missing": it states something about the books that no line says: a deed, a reason, a feeling, a detail, a number, a quotation, or that a book does not say something, does not use a word, or that something never happened. Something similar about someone else does not back it. If one part of a sentence is backed and another part is not, the sentence is "missing".
+- "missing": it states something about the books that no line says: a deed, a reason, a feeling, a detail, a number, a quotation, or that a book does not say something, does not use a word, or that something never happened. Something similar about someone else does not back it. A sentence that says the books do NOT say, name or tell something is backed only by a line that says exactly that; finding nothing about it here is not proof. If one part of a sentence is backed and another part is not, the sentence is "missing".
 Read a sentence with the ones before it to know who "he" is. Judge a bare "No." or "Yes." by the sentence after it. In a verse leaf (<page>), judge the reference, the title and the teaching together; the <practice> is advice.
 
 Then two judgements of the whole reply:
@@ -121,7 +121,20 @@ Then two judgements of the whole reply:
 
 Return only JSON, one entry for every sentence, in order. "says" and "fix" only for "against" and "missing": what has no support, and what the library says instead.
 {"lines":[{"n":1,"claim":"Kunti set Karna in a basket on the river","verdict":"backed","by":[4]},{"n":2,"claim":"","verdict":"none"},{"n":3,"claim":"...","verdict":"missing","says":"...","fix":"..."}],"answers":"yes","softens":"no","why":""}`
-  return { prompt, lines: library.length }
+  return { prompt, library }
+}
+
+const NEGATION = /\b(?:no|not|never|none|nothing|nowhere|without)\b/i
+const EMPTY = new Set('the and that this with from about books book gita bhagavatam mahabharata upanishad upanishads puranas purana epic scriptures scripture stories story texts text verse verses line lines library krishna radha arjuna say says said tell tells told give gives given name names named mention mentions mentioned state states never does not any anywhere nowhere there what which who whom his her their its him she they them have has are was were for old'.split(' '))
+/**
+ * "The books never give her age" once passed on a line about something else, and it was wrong. So a line that
+ * backs such a claim must itself be a denial, and be about the same thing: share at least half its other words.
+ */
+function linesSayNot(claim: string, lines: string[]): boolean {
+  const denials = lines.filter((l) => NEGATION.test(l)).join(' ').toLowerCase()
+  if (!denials) return false
+  const words = [...new Set(claim.toLowerCase().match(/[a-z]{3,}/g) ?? [])].filter((w) => !EMPTY.has(w))
+  return words.filter((w) => denials.includes(w.slice(0, 5))).length * 2 >= words.length
 }
 
 export type Reading = { wrong: Map<number, string>; backed: Set<number>; dodges: boolean; softens: boolean; why: string }
@@ -130,20 +143,24 @@ export type Reading = { wrong: Map<number, string>; backed: Set<number>; dodges:
  * Null when the answer can't be used. "Backed" by a line that isn't there is not backed, and a sentence
  * about the books that the checker passed over is not passed.
  */
-export function parseCheck(raw: string, lines: number, reply: string): Reading | null {
+export function parseCheck(raw: string, library: string[], reply: string): Reading | null {
   try {
     const o = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) as { lines?: unknown; answers?: unknown; softens?: unknown; why?: unknown }
     if (!Array.isArray(o.lines) || (o.answers !== 'yes' && o.answers !== 'no') || (o.softens !== 'yes' && o.softens !== 'no')) return null
     const all = pieces(reply)
     const out: Reading = { wrong: new Map(), backed: new Set(), dodges: o.answers === 'no', softens: o.softens === 'yes', why: typeof o.why === 'string' ? o.why.slice(0, 300) : '' }
     const seen = new Set<number>()
-    for (const l of o.lines as { n?: unknown; verdict?: unknown; by?: unknown; says?: unknown; fix?: unknown }[]) {
+    for (const l of o.lines as { n?: unknown; claim?: unknown; verdict?: unknown; by?: unknown; says?: unknown; fix?: unknown }[]) {
       const i = Number(l?.n) - 1
       if (!Number.isInteger(i) || !all[i]) continue
       seen.add(i)
       const by = (Array.isArray(l.by) ? l.by : [l.by]).map(Number)
+      const real = by.length > 0 && by.every((n) => Number.isInteger(n) && n >= 1 && n <= library.length)
+      if (saysBooksDoNot(all[i]) && !(l.verdict === 'backed' && real && linesSayNot(typeof l.claim === 'string' ? l.claim : '', by.map((n) => library[n - 1])))) {
+        if (l.verdict !== 'against') { out.wrong.set(i, `Nothing in the library says that the books do not say this: "${all[i].trim().slice(0, 300)}". Leave it out, or say you do not know.`); continue }
+      }
       if (l.verdict === 'none' && !isCard(all[i])) continue
-      if (l.verdict === 'backed' && by.length > 0 && by.every((n) => Number.isInteger(n) && n >= 1 && n <= lines)) { out.backed.add(i); continue }
+      if (l.verdict === 'backed' && real) { out.backed.add(i); continue }
       const says = typeof l.says === 'string' && l.says ? l.says.slice(0, 300) : all[i].trim().slice(0, 300)
       const fix = typeof l.fix === 'string' && l.fix ? ` The library says: ${l.fix.slice(0, 300)}` : ''
       out.wrong.set(i, `${l.verdict === 'against' ? 'Wrong' : 'Not in the library'}: "${says}".${fix}`)
@@ -156,7 +173,7 @@ export function parseCheck(raw: string, lines: number, reply: string): Reading |
 }
 
 /** One checker: its models in turn, until one gives a usable answer. */
-async function oneCheck(models: ReturnType<typeof checkers>[number], prompt: string, lines: number, reply: string, spent: Spend, seen: Seen): Promise<Reading | null> {
+async function oneCheck(models: ReturnType<typeof checkers>[number], prompt: string, library: string[], reply: string, spent: Spend, seen: Seen): Promise<Reading | null> {
   const until = Date.now() + ONE_CHECK_MS
   for (const { provider, model, body } of models) {
     const left = until - Date.now()
@@ -164,7 +181,7 @@ async function oneCheck(models: ReturnType<typeof checkers>[number], prompt: str
     try {
       const r = await askModel(provider, model, prompt, Math.min(CHECK_TIMEOUT_MS, left), body)
       spent(prompt.length, r.text)
-      const reading = parseCheck(r.text, lines, reply)
+      const reading = parseCheck(r.text, library, reply)
       seen({ model, ms: r.ms, problems: reading ? [...reading.wrong.values(), ...(reading.dodges || reading.softens ? [`${reading.softens ? 'Softens' : 'Dodges'}: ${reading.why}`] : [])] : ['unusable answer'] })
       if (reading) return reading
       log.warn('check', 'unusable answer', { model })
@@ -185,9 +202,9 @@ export type Seen = (by: { model: string; ms: number; problems: string[] }) => vo
  */
 export async function verify(supabase: SupabaseClient, question: string, reply: string, kind: Kind, found: Passage[], spent: Spend = () => {}, seen: Seen = () => {}): Promise<Verdict> {
   const evidence = await evidenceFor(supabase, reply, found)
-  const { prompt, lines } = checkPrompt(question, reply, kind, evidence)
+  const { prompt, library } = checkPrompt(question, reply, kind, evidence)
   const asked = checkers()
-  const readings = (await Promise.all(asked.map((m) => oneCheck(m, prompt, lines, reply, spent, seen)))).filter((r) => r !== null)
+  const readings = (await Promise.all(asked.map((m) => oneCheck(m, prompt, library, reply, spent, seen)))).filter((r) => r !== null)
   const checked = readings.length === asked.length
   const all = pieces(reply)
   const wrong = [...new Set(readings.flatMap((r) => [...r.wrong.keys()]))].sort((a, b) => a - b)

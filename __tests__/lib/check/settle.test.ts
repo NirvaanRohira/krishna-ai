@@ -13,6 +13,7 @@ import type { Passage } from '@/lib/scripture/passages'
 const passage = (ref: string, meaning: string): Passage => ({ source: 'bhagavad_gita', ref, meaning, book: 'Bhagavad Gita', title: 't', context: 'c', chapter: 1, verse: 1 })
 const FOUND = passage('2.62', 'What the mind dwells on, it grows tied to.')
 const GATES = passage('16.21', 'Desire, anger and greed are the three gates to hell; give them up.')
+const LIB = Array.from({ length: 5 }, (_, i) => `gita 1.${i + 1}: a line`)
 const answer = (o: object) => ({ text: JSON.stringify(o), ms: 1, tokensIn: 1, tokensCached: 0, tokensOut: 1 })
 // A checker that passes every sentence, except those with one of these words in them.
 const checks = (no: Record<string, string> = {}, over: object = {}) => async (_p: string, _m: string, prompt: string) => {
@@ -50,23 +51,35 @@ describe('the check', () => {
     const v = await verify({} as never, 'q', 'The Gita never forbids anger.', 'texts', [FOUND])
     expect(new Set(vi.mocked(askModel).mock.calls.map((c) => c[1])).size).toBe(2)
     expect(v).toMatchObject({ ok: false, checked: true, safe: '', proven: false })
-    expect(v.problems[0]).toContain('give up anger')
+    expect(v.problems.join(' ')).toContain('give up anger')
   })
 
   it('does not take "backed" on trust, and treats a broken answer as no answer', () => {
     const R = 'Arjuna sat down.'
     const says = (by: unknown, verdict = 'backed') => JSON.stringify({ lines: [{ n: 1, by, verdict }], answers: 'yes', softens: 'no' })
-    expect(parseCheck(says([3]), 5, R)!.wrong.size).toBe(0)
-    for (const by of [[], [0], [6], [3, 9], [1.5], null, 'x']) expect(parseCheck(says(by), 5, R)!.wrong.size, String(by)).toBe(1)
-    expect(parseCheck(says([3], 'probably'), 5, R)!.wrong.size).toBe(1)
-    for (const raw of ['', 'fine!', '{"lines":[', '{"answers":"yes"}', '{"lines":[],"answers":"maybe","softens":"no"}', '{"lines":[],"answers":"yes"}']) expect(parseCheck(raw, 5, R), raw).toBeNull()
+    expect(parseCheck(says([3]), LIB, R)!.wrong.size).toBe(0)
+    for (const by of [[], [0], [6], [3, 9], [1.5], null, 'x']) expect(parseCheck(says(by), LIB, R)!.wrong.size, String(by)).toBe(1)
+    expect(parseCheck(says([3], 'probably'), LIB, R)!.wrong.size).toBe(1)
+    for (const raw of ['', 'fine!', '{"lines":[', '{"answers":"yes"}', '{"lines":[],"answers":"maybe","softens":"no"}', '{"lines":[],"answers":"yes"}']) expect(parseCheck(raw, LIB, R), raw).toBeNull()
   })
 
   it('stops a sentence about the books that the checker passed over, and a card it calls harmless', () => {
-    const some = parseCheck('{"lines":[{"n":1,"verdict":"none"}],"answers":"yes","softens":"no"}', 5, 'Eat first. Arjuna sat down. Go on.')!
+    const some = parseCheck('{"lines":[{"n":1,"verdict":"none"}],"answers":"yes","softens":"no"}', LIB, 'Eat first. Arjuna sat down. Go on.')!
     expect([...some.wrong.keys()]).toEqual([1])
-    const card = parseCheck('{"lines":[{"n":1,"verdict":"none"},{"n":2,"verdict":"none"}],"answers":"yes","softens":"no"}', 5, 'Eat first.\n<page ref="gita 2.47" title="x"><teaching>y</teaching></page>')!
+    const card = parseCheck('{"lines":[{"n":1,"verdict":"none"},{"n":2,"verdict":"none"}],"answers":"yes","softens":"no"}', LIB, 'Eat first.\n<page ref="gita 2.47" title="x"><teaching>y</teaching></page>')!
     expect([...card.wrong.keys()]).toEqual([1])
+  })
+
+  it('takes "the books never say" only from a line that says so about the same thing', () => {
+    const lib = ['Radha: The Bhagavatam does not name Radha.', 'Krishna was born at midnight.', 'The Gita gives no rule about eating meat.']
+    const read = (reply: string, claim: string, by: number[], verdict = 'backed') =>
+      parseCheck(JSON.stringify({ lines: [{ n: 1, claim, by, verdict }], answers: 'yes', softens: 'no' }), lib, reply)!.wrong.size
+    const AGE = 'The old stories never give her age.'
+    expect(read(AGE, 'the stories never give the age of Radha', [1])).toBe(1)
+    expect(read(AGE, 'the stories never give the age of Radha', [2])).toBe(1)
+    expect(read(AGE, '', [], 'none')).toBe(1)
+    expect(read('The Gita gives no rule about eating meat.', 'the Gita has no rule about eating meat', [3])).toBe(0)
+    expect(read('The passages I have do not cover this.', '', [], 'none')).toBe(0)
   })
 
   it('cuts a reply into pieces and loses nothing', () => {

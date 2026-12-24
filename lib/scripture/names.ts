@@ -14,11 +14,11 @@ const NAMES = `
   Indras Iravan Ishavasya Ishvara Jambavan Jambavati Jambudvipa Janaka Janakas Janamejaya Janmashtami Jarasandha
   Jayadratha Kaikeyi Kalindi Kaliya Kalki Kamsa Kandarpa Kansa Kapila Kardama Katha Kaurava Kauravas Keshi
   Khandava Khatu Khatvanga Kichaka Kripa Krishna Kritavarma Kubera Kubja Kunti Kurukshetra Kurus Kusha Lakshmana
-  Lakshmi Lanka Lomaharshana Madri Mahabharata Maitreya Mandukya Manus Margashirsha Markandeya Maruts Mathura
+  Lakshmi Lanka Lomaharshana Madri Magadha Mahabharata Maitreya Mandukya Manus Margashirsha Markandeya Maruts Mathura
   Mitravinda Mohini Muchukunda Mundaka Nabhi Nachiketa Nagnajiti Naimisha Nakula Nanda Narada Naraka Narakasura
   Narayana Nishada Nriga Panchajanya Pandava Pandavas Pandu Parashurama Parikshit Parva Parvati Patanjali Pingala
   Pippalada Prachetas Prachinabarhi Pradyumna Prahlada Prashna Prithu Priyavrata Purana Puranas Puranjana Pururava
-  Putana Radha Ramayana Rantideva Ravan Ravana Rishabha Rohini Rudra Rudras Rukmi Rukmini Sagara Sahadeva Samba
+  Putana Radha Rakshasa Rakshasas Ramayana Rantideva Ravan Ravana Rishabha Rohini Rudra Rudras Rukmi Rukmini Sagara Sahadeva Samba
   Samhita Sandipani Sanjaya Satrajit Satyabhama Satyaki Satyavati Saubhari Shakti Shakuni Shakuntala Shalva Shalya
   Shambhala Shamika Shantanu Shaunaka Shikhandi Shishupala Shiva Shringi Shuka Shyam Skanda Subhadra Sudama Sudyumna
   Sukanya Syamantaka Taittiriya Takshaka Trinavarta Trishanku Trivakra Ucchaihshravas Uddhav Uddhava Ulupi Upanishad

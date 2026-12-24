@@ -1,6 +1,6 @@
 # mahabharata|Mahabharata
 ## 1.1-4|How the Mahabharata came to be told|Vyasa, by tradition, composed the Mahabharata, the long story of the war between the cousins. The Bhagavad Gita is a small part of it, in its sixth book, the Bhishma Parva.
-1.1|By tradition Vyasa composed the Mahabharata. He is also a grandfather in the story: father of Dhritarashtra, Pandu and Vidura. The well-known tale that Ganesha wrote it down as Vyasa spoke is not in every old version.|who wrote the Mahabharata, author, Ganesha
+1.1|By tradition Vyasa composed the Mahabharata. He is also a grandfather in the story: father of Dhritarashtra, Pandu and Vidura. Vidura's mother was a maid in the palace, so he could not be king. The well-known tale that Ganesha wrote it down as Vyasa spoke is not in every old version.|who wrote the Mahabharata, author, Ganesha
 1.2|King Pandu had two wives, Kunti and Madri. The Pandavas are Yudhishthira, Bhima and Arjuna, sons of Kunti, and the twins Nakula and Sahadeva, sons of Madri. The Kauravas are the hundred sons of blind King Dhritarashtra and Gandhari; Duryodhana is the eldest.|who are the Pandavas and Kauravas, family tree
 1.3|The Gita has 18 chapters and 700 verses. Sanjaya, given the power to see the battlefield from afar, tells it to the blind king Dhritarashtra. Arjuna and Krishna speak it between the two armies before the fighting starts.|how many verses, who narrates the Gita
 ## 1.10-12|Karna's birth and Kunti's secret|Karna is Kunti's first son, born before her marriage. She told no one while it could still have changed anything.
@@ -24,6 +24,8 @@
 1.36|Arjuna had four sons: Abhimanyu by Subhadra, one of Draupadi's five sons, Iravan by the Naga princess Ulupi, and Babhruvahana by Chitrangada. Abhimanyu and Iravan died in the war, and Draupadi's sons were killed the night after it.|how many sons did Arjuna have, Arjun ke putra
 ## 2.1|Krishna and Shishupala|At Yudhishthira's royal sacrifice Krishna is honoured first, and his cousin Shishupala cannot bear it.
 2.1|Krishna had promised Shishupala's mother, his own aunt, to forgive her son a hundred offences. At Yudhishthira's sacrifice Shishupala abused him in front of everyone, past the hundred, and Krishna killed him with his discus.|why Krishna killed Shishupala, hundred insults
+## 2.3|Jarasandha, king of Magadha|Before Yudhishthira can hold his royal sacrifice, Jarasandha must be faced.
+2.3|Jarasandha was the king of Magadha. He was born in two halves, one to each of his father's two wives, and a Rakshasa woman named Jara joined them: his name means joined by Jara. He held many kings captive. Bhima killed him in a wrestling match that Krishna had arranged, and the kings were set free.|who was Jarasandha, Jarasandh kaun tha
 ## 2.5|Duryodhana in the palace of illusions|Before the dice game, Duryodhana visits the Pandavas' wonderful new palace.
 2.5|Duryodhana took a clear floor for water and water for a floor, fell in, and was laughed at. He came home burning with envy. The line "a blind man's son is blind", which plays and television give to Draupadi, is not in the old text; it is a later addition.|andhe ka putra andha, did Draupadi insult Duryodhana, blind man's son
 ## 2.6|Did Draupadi laugh at Duryodhana|Many people know the line "the blind man's son is blind".
@@ -31,6 +33,8 @@
 ## 2.10-11|The dice game and Draupadi|Yudhishthira loses everything at a rigged game of dice, and Draupadi is dragged into the hall. The elders sit silent.
 2.10|Shakuni, playing for Duryodhana, wins by deceit. Yudhishthira stakes his wealth, his kingdom, his brothers, himself and then Draupadi, and loses. She asks the hall: could a man who had already lost himself stake me? No elder gives her a straight answer.|gambling, elders who stay silent
 2.11|Duhshasana pulled at Draupadi's cloth in the hall, and the cloth never ended, until he sat down, tired and ashamed. In the telling most people know, she called out to Krishna and he made it endless; other old versions say dharma protected her. Krishna was not in the hall: he says later that had he been near he would have stopped the game.|did Krishna save Draupadi, disrobing, vastraharan
+## 2.12|Why Yudhishthira played dice|People ask why so good a man agreed to gamble.
+2.12|Yudhishthira did not want to play. He told Vidura that he would never refuse when he was challenged: that was his vow. The invitation also came from Dhritarashtra, his elder and king. And Shakuni knew that he was fond of dice and did not play well.|why did Yudhishthira gamble, Yudhishthir ne jua kyun khela
 ## 2.15|Shakuni's reasons|Shakuni is Gandhari's brother and Duryodhana's uncle. He throws the dice against Yudhishthira.
 2.15|In the Mahabharata Shakuni cheats at dice for Duryodhana's sake, to win him what the Pandavas have. The well-known story that he was taking revenge on the Kuru family, with dice made from his father's bones, is a later popular telling.|was Shakuni evil or taking revenge, Shakuni's dice
 ## 5.1|Whom would Krishna help|Before the war, Arjuna and Duryodhana both come to Dwarka on the same day to ask for Krishna's help.
@@ -72,3 +76,5 @@
 11.1|Gandhari, who had lost all her hundred sons, told Krishna: you could have stopped this and did not; your own people will destroy one another too. Krishna did not argue. He accepted it.|did Gandhari curse Krishna, blaming God for a loss
 ## 16.1|How Krishna's life on earth ended|Thirty-six years after the war, Krishna's own clan, the Yadavas, destroy one another in a drunken fight by the sea.
 16.1|Afterwards Krishna lay down under a tree in the forest. A hunter named Jara took his foot for a deer and shot it with an arrow. When he saw what he had done he was terrified, and Krishna comforted him. So Krishna left the world, and the sea covered Dwarka.|how did Krishna die, end of Krishna's life, Jara, Dwarka under the sea
+## 1.40|Who cursed Parikshit|Parikshit, Arjuna's grandson, is king after Yudhishthira.
+1.40|Shringi, the young son of the sage Shamika, cursed him. Parikshit had put a dead snake on the shoulders of the old sage, who was keeping silent. Shringi said that the snake Takshaka would kill the king within seven nights. Shamika was sad and told his son that the king did not deserve it.|Parikshit's curse, Shringi, Shamika, Takshaka, Parikshit ko shraap kisne diya
