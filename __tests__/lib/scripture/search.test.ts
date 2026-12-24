@@ -70,6 +70,24 @@ describe('passagesFor', () => {
     expect(passages[0].meaning).toBe('the work')
   })
 
+  it('searches a question about the Gita without the word, and puts its verses first', async () => {
+    const rows = [
+      ...Array.from({ length: 6 }, (_, i) => ({ ...row, text_source: 'tradition', ref: `3.${i + 1}` })),
+      ...Array.from({ length: 9 }, (_, i) => ({ ...row, ref: `10.${i + 1}` })),
+    ]
+    const { rpc, client } = db({ rows })
+    const { passages } = await passagesFor(client, 'Is Rama mentioned in the Gita?', [])
+    expect(rpc.mock.calls[0][1]).toMatchObject({ query_text: 'Is Rama mentioned ?', match_count: 20 })
+    expect(passages.map((p) => p.source)).toEqual([...Array(7).fill('bhagavad_gita'), ...Array(3).fill('tradition')])
+
+    // Nothing left to search for, or another book: searched as it stands.
+    for (const q of ['Tell the Gita', 'What does the Katha Upanishad say about death?']) {
+      const other = db({ rows })
+      await passagesFor(other.client, q, [])
+      expect(other.rpc.mock.calls[0][1]).toMatchObject({ query_text: q, match_count: 10 })
+    }
+  })
+
   it('logs counts only, never what they wrote or what was searched', async () => {
     await passagesFor(db().client, 'मुझे अपने भाई से जलन होती है', [])
     const logged = JSON.stringify([console.log, console.info, console.warn, console.error].flatMap((f) => vi.mocked(f).mock.calls))

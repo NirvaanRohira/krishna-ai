@@ -77,6 +77,25 @@ async function namedVerse(supabase: SupabaseClient, message: string): Promise<Pa
   return [{ source: s.text_source, ref: data.ref, meaning: data.meaning, book: s.book, title: s.title, context: s.context, chapter: data.book_chapter, verse: data.verse_from }]
 }
 
+const GITA = /\b(?:(?:in|from|by|of)\s+)?(?:the\s+)?(?:bhagavad[\s-]*)?(?:gita|geeta)\b(?:'s)?/gi
+const FOR_LIFE = 4
+const FOR_BOOKS = 10
+const FROM_GITA = 7
+
+/**
+ * A question about the books needs the very verse, so it gets more passages. The word "Gita" pulls in
+ * passages that talk about the Gita instead of its verses, so it is not searched for; it decides whose
+ * passages come first. With that, "Is Rama mentioned in the Gita?" finds 10.31.
+ */
+async function searchBooks(supabase: SupabaseClient, search: string): Promise<{ passages: Passage[]; byMeaning: boolean }> {
+  const bare = search.replace(GITA, ' ').replace(/\s+/g, ' ').trim()
+  if (bare === search.trim() || !/[a-z]{3}.*\s.*[a-z]{3}/i.test(bare)) return searchScripture(supabase, search, FOR_BOOKS)
+  const { passages, byMeaning } = await searchScripture(supabase, bare, 20)
+  const gita = passages.filter((p) => p.source === 'bhagavad_gita').slice(0, FROM_GITA)
+  const rest = passages.filter((p) => p.source !== 'bhagavad_gita').slice(0, FOR_BOOKS - gita.length)
+  return { passages: [...gita, ...rest], byMeaning }
+}
+
 /** What kind of message this is, and the passages that may help answer it. */
 export async function passagesFor(
   supabase: SupabaseClient,
@@ -91,7 +110,7 @@ export async function passagesFor(
     if (!search) return { kind, passages: [] }
     const [named, found] = await Promise.all([
       namedVerse(supabase, message).catch(() => []),
-      searchScripture(supabase, search, kind === 'texts' ? 6 : 4),
+      kind === 'texts' ? searchBooks(supabase, search) : searchScripture(supabase, search, FOR_LIFE),
     ])
     const passages = [...named, ...found.passages.filter((p) => !named.some((n) => n.source === p.source && n.ref === p.ref))]
     // Counts only: never the message or the search words.
