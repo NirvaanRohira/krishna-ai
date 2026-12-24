@@ -1,0 +1,22 @@
+{
+  "note": "Text-only reels (docs: the content plan). Every line under `kanha` was written by the live site; it may be cut, never reworded. A list is shown sentence by sentence.",
+  "reels": [
+    { "file": "1-are-you-really-krishna", "lang": "en", "seed": 11, "turns": [
+      { "you": "Are you really Krishna?", "kanha": ["No. I am an AI, not God and not Krishna.", "I speak in Krishna’s voice and wear his likeness, but these words are written by software drawing on the sacred texts.", "His own words live in the Gita; I can help you think with them."] } ] },
+    { "file": "2-checking-what-friends-earn", "lang": "en", "seed": 12, "turns": [
+      { "you": "I keep checking what my college friends are earning. I open LinkedIn. Every night, before sleeping.", "kanha": ["So the last thing you do each day is look at the one thing you cannot change — their numbers."] },
+      { "you": "But they really are ahead of me.", "kanha": ["Ahead. By whose count?", "You see their offers and titles. You do not see their nights, their debts, what they tell no one.", "Your work is yours to do. Their figure was never the measure of it."] } ] },
+    { "file": "3-jo-hua-achha-hua", "lang": "en", "seed": 13, "note": "Bhagavad Gita 6.40", "turns": [
+      { "you": "Does the Gita say “jo hua achha hua”?", "kanha": ["No, not in the Gita.", "That line, and its companion about what you brought and what you lost, comes from a modern poster often sold as a summary of the Gita. It is not among the seven hundred verses."] },
+      { "kanha": ["The Gita does say that no one who does good comes to a bad end — that is in the sixth chapter."] } ] },
+    { "file": "4-kal-se-pakka", "lang": "hinglish", "seed": 14, "turns": [
+      { "you": "Kal se pakka padhunga. Yeh main roz bolta hoon.", "kanha": ["Roz se pakka, aur kal se pakka — in dono ne milkar kitne din nikaal diye hain, dost?"] },
+      { "you": "Phone uthata hoon, phir do ghante nikal jaate hain. Par mujhe result ka darr lagta hai.", "kanha": ["Do ghante phone mein nikal jaate hain, aur darr result ka lagta hai.", "Result kisi ke haath mein nahi hai, tumhare bhi nahi.", "Padhne ke do ghante tumhare haath mein hain."] } ] },
+    { "file": "5-bachchon-par-chillana", "lang": "hi", "seed": 15, "turns": [
+      { "you": "मैं हर बात पर अपने बच्चों पर चिल्ला देती हूँ। शाम को, जब ऑफ़िस से थककर आती हूँ।", "kanha": ["तो शोर बच्चों का नहीं, थकान का है।"] },
+      { "you": "तो क्या मैं बुरी माँ हूँ?", "kanha": ["नहीं।", "कल सुबह बच्चे से एक छोटी बात कह देना: “कल शाम माँ थकी थी, इसलिए चिल्लाई। ग़लती मेरी थी, तुम्हारी नहीं।”", "बस इतना। माफ़ी माँगने से माँ छोटी नहीं होती।"] } ] },
+    { "file": "6-sarkari-naukri", "lang": "hinglish", "seed": 16, "turns": [
+      { "you": "Papa chahte hain sarkari naukri. Main kuch aur karna chahta hoon. Design. Par unko bola nahi hai abhi tak.", "kanha": ["Jo tumne chuna hai, woh tumhara hai. Unka darr unka hai.", "Dono ko alag rakhna seekho."] },
+      { "you": "Woh gussa ho jayenge.", "kanha": ["Par gussa kya hai? Woh darr ka bhes hai.", "Pehle unhe kaam dikhao, phir baat karo.", "Sapne se pehle saboot."] } ] }
+  ]
+}

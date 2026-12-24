@@ -27,7 +27,7 @@ test('landing: promise, AI disclosure, path to sign-in, accessible, fits a phone
   await expect(page).toHaveURL(/\/login/)
 })
 
-for (const path of ['/login', '/privacy', '/terms', '/onboarding']) {
+for (const path of ['/login', '/privacy', '/terms', '/delete-account', '/onboarding']) {
   test(`${path} is accessible and fits the screen`, async ({ page }) => {
     await page.goto(path)
     await expect(page.locator('h1').first()).toBeVisible()

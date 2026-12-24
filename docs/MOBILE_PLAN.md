@@ -204,6 +204,8 @@ can appear in the app. The website keeps Razorpay either way.
 
 ### 5. Play Store
 
+**The steps, the listing text and the form answers are in `docs/PLAY_STORE.md`.**
+
 - **Account:** Play Console, $25 once.
 - **Store listing:** privacy policy URL, the Data safety form (must match what the app and its
   SDKs actually collect), content rating, and target API 36.

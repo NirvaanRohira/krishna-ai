@@ -35,10 +35,21 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // The Play upload key, from the environment only (docs/PLAY_STORE.md). Without it a release
+        // build is still made and checked, but unsigned.
+        System.getenv("KANHA_UPLOAD_KEYSTORE")?.takeIf { it.isNotBlank() }?.let { path ->
+            create("upload") {
+                storeFile = file(path)
+                storePassword = System.getenv("KANHA_UPLOAD_PASSWORD")
+                keyAlias = System.getenv("KANHA_UPLOAD_ALIAS") ?: "upload"
+                keyPassword = System.getenv("KANHA_UPLOAD_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

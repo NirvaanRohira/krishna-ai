@@ -127,3 +127,5 @@ Your GitHub → Vercel action has its own issue, so deploy by hand:
 - Supabase → Table editor → `usage_daily` now has a row for you.
 
 If anything breaks: Vercel → Deployments → previous deployment → **Promote to Production** (instant rollback). The migrations are additive, so the old code still runs with them in place.
+
+**Android on Google Play:** the steps, listing text, form answers and what is still open are in `docs/PLAY_STORE.md`.

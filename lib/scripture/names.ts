@@ -6,7 +6,7 @@ const NAMES = `
   Abhimanyu Adhiratha Aditi Adityas Aghasura Agnidhra Airavata Aitareya Ajamila Akrura Ambarisha Ananta Angiras
   Aniruddha Archi Arjun Arjuna Aryaman Ashvatthama Ashvins Ashwatthama Ayodhya Babhruvahana Bajrangbali Bakasura
   Balaram Balarama Balram Barbarik Bhadra Bhagavad Bhagavatam Bhagiratha Bhanu Bharadwaja Bharata Bhaumasura Bhima
-  Bhishma Bhishmaka Bhrigu Brahma Brahman Brihaspati Brihatsaman Chaitanya Charitamrita Chitraketu Chitrangada
+  Bhishma Bhishmaka Bhrigu Brahma Brahman Brihannala Brihaspati Brihatsaman Chaitanya Charitamrita Chitraketu Chitrangada
   Chitraratha Dadhichi Daityas Daksha Dasharatha Devahuti Devaki Dhanvantari Dhrishtadyumna Dhritarashtra Dhruva
   Draupadi Drona Dronacharya Drupada Duhshasana Durvasa Duryodhana Dushasana Dushyanta Dvivida Dwarka Ekadashi Ekalavya
   Eklavya Gajendra Gandhara Gandhari Gandhi Gandiva Ganesha Ganga Garga Garuda Gayatri Ghatotkacha Gokul Govardhan

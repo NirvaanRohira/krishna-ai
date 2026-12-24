@@ -37,3 +37,24 @@ jobs:
           name: kanha-debug-apk
           path: mobile/android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
+      # The release build shrinks and renames code, which can break things a debug build never shows.
+      # Signed only when the upload key is in the repository secrets (docs/PLAY_STORE.md).
+      - name: Build the release bundle for Google Play
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.KANHA_UPLOAD_KEYSTORE_BASE64 }}
+          KANHA_UPLOAD_PASSWORD: ${{ secrets.KANHA_UPLOAD_PASSWORD }}
+        run: |
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            export KANHA_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.keystore"
+            echo "SIGNED=yes" >> "$GITHUB_ENV"
+          fi
+          ./gradlew :app:bundleRelease --console=plain
+          rm -f "$RUNNER_TEMP/upload.keystore"
+      - name: Keep the signed bundle (upload it in Play Console)
+        if: env.SIGNED == 'yes'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kanha-play-bundle
+          path: mobile/android/app/build/outputs/bundle/release/*.aab
+          retention-days: 14

@@ -72,7 +72,7 @@ twice in a conversation.
 
 **Where verses come from: search by meaning.** The corpus (`krishna_corpus`) is 15,313 passages of bare
 Sanskrit, so searching it with someone's worries returned obscure lines. Kanha now searches a
-library of plain meanings in our own words (`data/scripture/*.txt`): 1,479 passages under 255 parent scenes.
+library of plain meanings in our own words (`data/scripture/*.txt`): 1,481 passages under 256 parent scenes.
 
 - **Covered verse by verse:** the Gita (all 700 verses), the Yoga Sutras and eight Upanishads.
   **The Bhagavatam** is covered chapter by chapter, plus about 60 well-known verses, not its 14,062 verses one by one.
@@ -201,3 +201,10 @@ the replies to grade by hand. The daily job also reviews the last day's real rep
 Change the prompt, then compare old and new on `evals/questions.json` before shipping
 (`npm run eval:models`, needs an OpenRouter key). `__tests__/lib/scripture-page.test.ts` and
 `__tests__/lib/prompts/moments.test.ts` hold the promises that must not be edited away.
+
+## Reels
+
+`scripts/reels/` turns real replies into text-only 9:16 videos: `node scripts/reels/make.mjs <fonts folder> <output folder> [name…]`
+(the folder needs Tiro Devanagari Hindi and Mukta from Google Fonts; needs ffmpeg). The scripts are in `reels.json`.
+Kanha's lines may be cut but never reworded, "Written by an AI" stays on screen throughout, and someone who knows
+the books reads a script before it is posted.
