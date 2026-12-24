@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { asksAboutTexts } from '@/lib/verses/life'
+import { namesBooks } from '@/lib/check/claims'
 import { describe, expect, it } from 'vitest'
 import { mentionsBooks, release, saysBooksDoNot } from '@/lib/check/claims'
 
@@ -76,4 +77,11 @@ describe('names', () => {
 describe('saysBooksDoNot', () => {
   it.each(['The old stories never give her age.', 'No book calls her that.', 'One old account has me carried home in her arms, but it says nothing of years.', 'The Gita doesn’t say so.', 'गीता में इसका ज़िक्र कहीं नहीं मिलता।', 'Gita mein iska zikr kahin nahi milta.'])('notices %s', (s) => expect(saysBooksDoNot(s)).toBe(true))
   it.each(['The Gita says do your work.', 'I am not certain what the books say, or do not say.', 'Krishna did not eat there.', 'Is baare mein mujhe Gita mein kuch nahi mila.'])('leaves %s', (s) => expect(saysBooksDoNot(s)).toBe(false))
+})
+
+describe('a message that names him', () => {
+  it('is not a message about the books, so a greeting never waits for a check', () => {
+    for (const m of ['good night krishna', 'Jai Shri Krishna', 'hey kanha', 'जय श्री कृष्ण', 'कान्हा, आज थक गया', 'krishna ji namaste']) expect(namesBooks(m), m).toBe(false)
+    for (const m of ['krishna, who was Karna?', 'Will karma punish me?', 'Krishna, tell me about the Gita', 'कृष्ण और राधा']) expect(namesBooks(m), m).toBe(true)
+  })
 })

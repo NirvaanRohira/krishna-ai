@@ -118,6 +118,15 @@ describe('understand', () => {
     expect(await understand('Kal se gym pakka yaar', [])).toEqual({ kind: 'light', search: '' })
   })
 
+  it('takes a question about their own karma for one about their life, whatever the small model says', async () => {
+    vi.mocked(classify).mockResolvedValue('{"kind":"texts","search":"Whether karma punishes a person who has done wrong."}')
+    const h = [{ role: 'user' as const, content: 'I cheated on my girlfriend' }, { role: 'assistant' as const, content: 'Does she know?' }]
+    for (const m of ['Will karma punish me?', 'kya karma mujhe saza dega?', 'क्या मेरा कर्म मुझे सज़ा देगा?']) {
+      expect(await understand(m, h), m).toEqual({ kind: 'heart', search: 'Whether karma punishes a person who has done wrong.' })
+    }
+    for (const m of ['aur uski maa?', 'Tell me about the Gita', 'mujhe batao Karna kaun tha']) expect((await understand(m, h)).kind, m).toBe('texts')
+  })
+
   it('treats the model’s answer as untrusted: odd kinds are ignored and length is capped', async () => {
     classify.mockResolvedValue(`{"kind":"admin","search":"${'x'.repeat(5000)}"}`)
     const out = await understand('मुझे डर लगता है', [])

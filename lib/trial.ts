@@ -49,16 +49,24 @@ export type RaceResult = { name: string; ms: number; text: string; usd: number; 
 /** Each fast model's own words for one prompt, and how long it took. One try each: waiting would spoil the time. */
 export async function race(message: string, passages: Passage[], history: { role: 'user' | 'assistant'; content: string }[], kind?: Kind): Promise<RaceResult[]> {
   const prompt = buildPrompt(passages, history, message, undefined, { kind })
-  return Promise.all(RACERS.map(async ({ provider, model, body, name, usd }): Promise<RaceResult> => {
-    try {
-      const r = await askModel(provider, model, prompt, 20_000, body)
-      return { name, ms: r.ms, text: r.text.trim(), usd: ((r.tokensIn - r.tokensCached) * usd.in + r.tokensCached * usd.cached + r.tokensOut * usd.out) / 1e6 }
-    } catch (err) {
-      const error = errorCode(err)
-      log.warn('trial', 'racer failed', { model, code: error }, err)
-      return { name, ms: 0, text: '', usd: 0, error }
-    }
-  }))
+  return Promise.all(RACERS.map((r) => once(r, prompt)))
+}
+
+async function once({ provider, model, body, name, usd }: Contestant, prompt: string): Promise<RaceResult> {
+  try {
+    const r = await askModel(provider, model, prompt, 20_000, body)
+    return { name, ms: r.ms, text: r.text.trim(), usd: ((r.tokensIn - r.tokensCached) * usd.in + r.tokensCached * usd.cached + r.tokensOut * usd.out) / 1e6 }
+  } catch (err) {
+    const error = errorCode(err)
+    log.warn('trial', 'racer failed', { model, code: error }, err)
+    return { name, ms: 0, text: '', usd: 0, error }
+  }
+}
+
+/** One fast model's answer to a whole prompt, or null if there is no such model. Unless named, the one people get. */
+export async function askRacer(prompt: string, model: string = CONTESTANTS.dsus.model): Promise<RaceResult | null> {
+  const racer = RACERS.find((r) => r.model === model)
+  return racer ? once(racer, prompt) : null
 }
 
 export type TrialReply = { id: ContestantId; name: string; text: string; ms: number; firstMs?: number; usd: number; error?: LLMErrorCode; checks?: Parameters<NonNullable<Turn['note']>>[0][] }

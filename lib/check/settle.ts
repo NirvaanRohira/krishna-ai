@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { mentionsBooks, namesBooks, release } from '@/lib/check/claims'
+import { mentionsBooks, namesBooks, release, sentences } from '@/lib/check/claims'
 import { verify, type Seen, type Spend, type Verdict } from '@/lib/check/verify'
 import { detectLanguage } from '@/lib/language'
 import { log } from '@/lib/log'
@@ -38,9 +38,18 @@ export function notCertain(message: string): string {
   return 'I am not certain enough of this to tell you, and I will not guess at something people hold this dear. Ask someone who has studied the books, or ask me about one smaller part of it.'
 }
 
+/** For someone who spoke of their own life. "I am not certain" would be a cold answer to that. */
+export function tellMeMore(message: string): string {
+  const lang = detectLanguage(message)
+  if (lang === 'hi') return 'इसके बारे में थोड़ा और बताइए। इसमें सबसे भारी बात क्या लग रही है?'
+  if (lang === 'hinglish') return 'Iske baare mein thoda aur batao. Isme sabse bhaari baat kya lag rahi hai?'
+  return 'Tell me a little more about this. Which part of it is the heaviest?'
+}
+
 function again(turn: Turn, sent: string, draft: string, verdict: Verdict): string {
   const { message, history, passages, systemPrompt, opts } = turn
-  const texts = opts.kind === 'texts'
+  // Someone who asks whether karma will punish them needs an answer to that, not a change of subject.
+  const texts = opts.kind === 'texts' || namesBooks(message)
   // What was found for the reply's own statements often holds the right answer.
   const known = [...passages, ...verdict.evidence.filter((e) => !passages.some((p) => p.source === e.source && p.ref === e.ref))].slice(0, 18)
   const note = `[A first draft was stopped before anyone saw it.
@@ -67,10 +76,12 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
   const done = (text: string, tries: number, how: string) => { log.info('check', 'settled', { kind, tries, how, ms: Date.now() - started }); return text }
   let draft = held
   let evidence: Verdict['evidence'] | null = null
+  let mine = '' // sentences of a draft that say nothing about the books: true whatever the check says
   let writeMs = 0 // of a rewrite; the first draft was timed by whoever wrote it
   for (let i = 0; i <= TRIES; i++) {
     // The second attempt at an ordinary reply is told to leave the books alone. If it did, there is nothing to check.
     if (i > 0 && kind !== 'texts' && !mentionsBooks(draft, said(turn))) return done(draft, i, 'without the books')
+    if (kind !== 'texts') mine = sentences(draft.replace(/<next>[\s\S]*$|<page[\s\S]*?(?:<\/page>|$)/gi, '')).filter((s) => !mentionsBooks(s, said(turn))).join('').trim() || mine
     const by: Parameters<Seen>[0][] = []
     const verdict = await verify(supabase, question, sent + draft, kind, evidence ?? passages, spent, (x) => by.push(x), evidence !== null)
     if (kind === 'texts') evidence = verdict.evidence // looking again took two seconds in Hindi
@@ -101,7 +112,9 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
   }
   log.warn('check', 'not certain', { kind, ms: Date.now() - started })
   // Something plain was already said: better to stop there than to add a guess.
-  return kind !== 'texts' && sent.trim().length >= 40 ? '' : notCertain(message)
+  if (kind === 'texts') return notCertain(message)
+  if (sent.trim().length >= 40) return ''
+  return mine.length >= SHORTEST ? mine : `${sent.trim() ? '\n\n' : ''}${tellMeMore(message)}`
 }
 
 /** The reply as it may be shown: `stream` is what the model writes, word by word. */

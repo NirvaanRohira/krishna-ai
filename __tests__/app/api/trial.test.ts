@@ -64,6 +64,19 @@ describe('/api/trial', () => {
     expect(usd.lite).toBeCloseTo(0.00055, 6)
   })
 
+  it('tries a draft prompt on one fast model, word for word, and nothing else', async () => {
+    const out = await (await post({ prompt: 'You are Kanha. Say hi.' })).json()
+    expect(out.text).toContain('Say it to him.')
+    expect(askModel).toHaveBeenCalledTimes(1)
+    expect(askModel.mock.calls[0].slice(0, 3)).toEqual(['deepseek-us', 'deepseek/deepseek-v4.1-flash-1214', 'You are Kanha. Say hi.'])
+    expect(classifyMessage).not.toHaveBeenCalled()
+    await post({ prompt: 'x', model: 'anthropic/claude-haiku-5.5' })
+    expect(askModel.mock.calls[1][1]).toBe('anthropic/claude-haiku-5.5')
+    for (const bad of [{ prompt: '' }, { prompt: 5 }, { prompt: 'x'.repeat(40_001) }, { prompt: 'x', model: 'someone/else' }, { prompt: 'x', model: 7 }]) expect((await post(bad)).status).toBe(400)
+    expect((await post({ prompt: 'x' }, 'wrong')).status).toBe(404)
+    expect(askModel).toHaveBeenCalledTimes(2)
+  })
+
   it('says whether a reply written by us would be stopped, and refuses an empty or huge one', async () => {
     askModel.mockResolvedValue(reply('{"lines":[{"n":1,"claim":"x","verdict":"against","says":"wrong","fix":"right"}],"answers":"yes","softens":"no"}'))
     const out = await (await post({ message: 'Who was Kunti?', check: 'Kunti was the mother of Nakula.' })).json()

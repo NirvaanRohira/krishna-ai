@@ -94,6 +94,7 @@ export function missingGitaVerse(message: string): string | null {
 // about the writer ("my friend Karna", "मेरी बहन राधा").
 const PEOPLE = /\b(radha|karna?(?! (?:hai|chahiye|chaht[aie]|padega|padta|hoga|tha|nahi|mushkil)\b)|draupadi|bhishma?|kunti|gandhari|duryodhana?|yudhishthira?|bhima|nakula|sahadeva|abhimanyu|ashwatthama|dron(a|acharya)|ekalavya|shishupala?|shakuni|vidura|sudama|yashoda|devaki|rukmini|kamsa?|jarasandha?|govardhana?|kaliya|nachiketa|yama|sanjaya|dhritarashtra|vyasa?|pandavas?|kauravas?|kurukshetra|gopis?|yadavas?|yadus?|barbarik|khatu shyam|ghatotkacha?|shikhandi|jayadratha|subhadra|parashurama|balaram[a]?|pradyumna|hanuman|narada?|prahlada?|ramayana?|kali ?yuga?|kalki|dwarka|vrindavan|avatars?)\b|राधा|कर्ण|द्रौपदी|भीष्म|कुंती|कुन्ती|गांधारी|दुर्योधन|युधिष्ठिर|अभिमन्यु|अश्वत्थामा|द्रोण|एकलव्य|शिशुपाल|शकुनि|विदुर|सुदामा|यशोदा|देवकी|रुक्मिणी|कंस|गोवर्धन|नचिकेता|संजय|धृतराष्ट्र|व्यास|पांडव|पाण्डव|कौरव|कुरुक्षेत्र/i
 const ABOUT_ME = /\b(i|i'm|my|mine|me|mera|meri|mere|mujhe|hamar[aei])\b|मेर[ाीे]|मुझे|हमार[ाीे]/i
+const ABOUT_ME_HI = /मैं|मुझ|मेर[ाीे]|\bmujh\w*\b|\bmer[aei]\b|\bmaine\b/i
 const TELL_ME = /\b(tell|teach|give|show) me\b|\bcan i ask\b|\bi (want to know|wonder(ed)?|heard|read|was wondering)\b|\bmujhe (batao|bataiye|sunao)\b|मुझे (बताओ|बताइए|सुनाओ)/gi
 // "Did Krishna marry?", "How did Krishna die?", but not "Krishna, what should I do?"
 const ABOUT_KRISHNA = /\b(did|does|was|is|were|has|had|do) (lord |shri |sri )?(krishna|kanha)(?:'s)?\b(?! (real|there|here|listening|with me)\b)|\b(krishna|kanha)(?:'s|s)? (wife|wives|marriages?|childhood|birth|death|story|life|mother|father|parents|sons?|queens?|flute|brother|sister)\b|\bkrishna ne\b|कृष्ण (ने|की|के|का) /i
@@ -111,6 +112,12 @@ const QUESTION = /^\W*(who|whom|whose|what|why|how|when|where|which|did|does|was
 const asksAboutAName = (message: string): boolean => {
   const m = message.slice(0, 2000)
   return QUESTION.test(m) && libraryName(m) && !ABOUT_ME.test(m.replace(TELL_ME, ''))
+}
+
+/** "Will karma punish me?" names an idea from the books, but it is asked about their own life. */
+export const aboutThemselves = (message: string): boolean => {
+  const m = message.slice(0, 2000).replace(TELL_ME, '')
+  return !asksAboutTexts(message) && (ABOUT_ME.test(m) || ABOUT_ME_HI.test(m))
 }
 
 /** They are asking about the books, their stories or their people, not about their own life. */

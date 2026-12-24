@@ -40,8 +40,14 @@ const HIS_OWN = /\bI (?:have|know|carry|hold)\b|\bI am not certain\b|\bhere\b|me
 export const saysBooksDoNot = (text: string): boolean =>
   (DENIES.test(text) || DENIES_HI.test(text) || DENIES_LATIN.test(text)) && !HIS_OWN.test(text)
 
-/** The person's own message names the books or someone in them. */
-export const namesBooks = (message: string): boolean => NAMES.test(message) || NAMES_HI.test(message) || libraryName(message)
+// "Good night, Krishna" says his name to him. It is no question about the books.
+const TO_HIM = /\b(?:(?:hey?|hare|jai|shri|shree|sri|lord) )*(?:krishna|kanha|kanhaiya|kishan)(?: ?ji)?\b|(?:हे |जय |श्री |हरे )*(?:कृष्ण|कृष्णा|कान्हा|कन्हैया)(?: ?जी)?/gi
+
+/** The person's own message names the books or someone in them (other than Krishna, whom they are talking to). */
+export const namesBooks = (message: string): boolean => {
+  const m = message.replace(TO_HIM, ' ')
+  return NAMES.test(m) || NAMES_HI.test(m) || libraryName(m)
+}
 
 const END = /[.!?।\n]["”’')\]]*(?=\s|<|$)/g
 

@@ -7,12 +7,13 @@ import { checkRateLimit } from '@/lib/rateLimit'
 import { verify, type Seen } from '@/lib/check/verify'
 import { passagesFor } from '@/lib/scripture/search'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
-import { compareReplies, CONTESTANTS, race, trialOpen, type ContestantId } from '@/lib/trial'
+import { askRacer, compareReplies, CONTESTANTS, race, trialOpen, type ContestantId } from '@/lib/trial'
 
 export const maxDuration = 60
 
 const MAX_CHARS = 1000
 const MAX_TURNS = 8
+const MAX_PROMPT_CHARS = 40_000
 
 type Turn = { role: 'user' | 'assistant'; content: string }
 
@@ -34,7 +35,15 @@ export async function POST(req: Request) {
   // Without the private key this route doesn't exist.
   if (!trialOpen(req.headers.get('x-trial-key'))) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const body = await req.json().catch(() => null) as { message?: unknown; history?: unknown; only?: unknown; check?: unknown; race?: unknown } | null
+  const body = await req.json().catch(() => null) as { message?: unknown; history?: unknown; only?: unknown; check?: unknown; race?: unknown; prompt?: unknown; model?: unknown } | null
+  // A prompt still being written (scripts/try_prompt.ts), tried before it goes into the app.
+  if (body?.prompt !== undefined) {
+    const { allowed, retryAfterSec } = checkRateLimit('trial-prompt', { limit: 400, windowMs: 60 * 60_000 })
+    if (!allowed) return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(retryAfterSec) } })
+    if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > MAX_PROMPT_CHARS || (body.model !== undefined && typeof body.model !== 'string')) return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
+    const answer = await askRacer(body.prompt, body.model)
+    return answer ? NextResponse.json(answer, noStore) : NextResponse.json({ error: 'invalid_request' }, { status: 400 })
+  }
   const message = typeof body?.message === 'string' ? body.message.trim() : ''
   const history = parseHistory(body?.history)
   // The accuracy check (scripts/eval_accuracy.ts) asks one model and wants to see what was found.

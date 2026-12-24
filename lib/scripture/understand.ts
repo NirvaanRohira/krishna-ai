@@ -1,7 +1,7 @@
 import { classify } from '@/lib/llm'
 import { detectLanguage } from '@/lib/language'
 import { log } from '@/lib/log'
-import { asksAboutTexts } from '@/lib/verses/life'
+import { aboutThemselves, asksAboutTexts } from '@/lib/verses/life'
 
 /** light: small talk. heart: something in their life. texts: a question about the books. */
 export type Kind = 'light' | 'heart' | 'texts'
@@ -30,7 +30,9 @@ export async function understand(message: string, history: { role: 'user' | 'ass
   try {
     const raw = await classify(`${PROMPT}\n\n${before ? `Message before: ${JSON.stringify(before.slice(0, 400))}\n` : ''}Last message: ${JSON.stringify(message.slice(0, 1000))}\nJSON:`, { timeoutMs: 3_000 })
     const out = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) as { kind?: unknown; search?: unknown }
-    const k: Kind = out.kind === 'light' || out.kind === 'texts' || out.kind === 'heart' ? out.kind : kind
+    const said: Kind = out.kind === 'light' || out.kind === 'texts' || out.kind === 'heart' ? out.kind : kind
+    // The small model takes "will karma punish me?" for a question about doctrine.
+    const k: Kind = said === 'texts' && aboutThemselves(message) ? 'heart' : said
     return { kind: k, search: k === 'light' || typeof out.search !== 'string' ? '' : out.search.slice(0, 300) }
   } catch (err) {
     log.warn('search', 'could not read the message for searching', {}, err)

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/llm', () => ({ askModel: vi.fn(), classify: vi.fn(), errorCode: () => 'internal' }))
 vi.mock('@/lib/scripture/search', () => ({ searchScripture: vi.fn(), gitaVerses: vi.fn() }))
 
-import { checkedReply, notCertain, type Turn } from '@/lib/check/settle'
+import { checkedReply, notCertain, tellMeMore, type Turn } from '@/lib/check/settle'
 import { checkPrompt, parseCheck, pieces, verify } from '@/lib/check/verify'
 import { mentionsBooks } from '@/lib/check/claims'
 import { askModel, classify } from '@/lib/llm'
@@ -178,6 +178,19 @@ describe('checkedReply', () => {
     expect((await run(turn({ opts: { kind: 'heart' } }), ...parts)).join('')).toBe('He owes you a real apology, and you are owed the truth.\n\nCall him tonight.')
     write.mockResolvedValue('I told Arjuna the same.')
     expect((await run(turn({ opts: { kind: 'heart' } }), ...parts)).join('')).toBe('He owes you a real apology, and you are owed the truth.')
+  })
+
+  it('never tells someone who spoke of their own life that it is "not certain"', async () => {
+    vi.mocked(askModel).mockImplementation(wrongAbout('karma'))
+    write.mockResolvedValue('Your karma is a debt.')
+    const guilty = { message: 'Will karma punish me?', opts: { kind: 'heart' as const } }
+    expect((await run(turn(guilty), 'Your karma is a debt.')).join('')).toBe(tellMeMore(guilty.message))
+    // It is answered from what the books say, not by changing the subject.
+    expect(write.mock.calls[0][0]).toContain('gita 16.21 | Desire, anger and greed')
+    // What it said about them, and not about the books, may stand.
+    write.mockResolvedValue('You hurt someone who trusted you, and it has not let you sleep since. Your karma is a debt.')
+    expect((await run(turn(guilty), 'Your karma is a debt.')).join('')).toBe('You hurt someone who trusted you, and it has not let you sleep since.')
+    for (const m of ['Will karma punish me?', 'क्या मेरा कर्म मुझे सज़ा देगा?', 'kya karma mujhe saza dega yaar']) expect(mentionsBooks(tellMeMore(m)), m).toBe(false)
   })
 
   it('never guesses when every checker is down or the rewrite fails', async () => {
