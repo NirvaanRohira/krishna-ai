@@ -151,8 +151,14 @@ export default function ChatPage() {
   const silencedRef = useRef(false)
   const say = (text: string) => { if (!silencedRef.current) enqueue(text) }
   const interrupt = () => { silencedRef.current = true; stop() }
+  // The reply being written. Someone who interrupts by voice may start a new turn before it ends;
+  // the new turn takes over the screen (the server still finishes and saves the old one).
+  const replyRef = useRef<AbortController | null>(null)
 
   async function handleSend(message: string) {
+    replyRef.current?.abort()
+    const reply = new AbortController()
+    replyRef.current = reply
     silencedRef.current = false
     unlockAudio()
     // Capture history before any state mutations
@@ -168,12 +174,9 @@ export default function ChatPage() {
 
     // After 700ms with no content, show a thinking phrase in text and speak it (if TTS on)
     let firstChunkReceived = false
-    const thinkingPhrases = [
-      'Hmm...',
-      'Let me reflect on this...',
-      'The texts speak to this...',
-      'Give me a moment...',
-    ]
+    const thinkingPhrases = lang === 'hi'
+      ? ['हम्म...', 'ज़रा सोचने दो...', 'एक पल दो...']
+      : ['Hmm...', 'Let me reflect on this...', 'The texts speak to this...', 'Give me a moment...']
     let thinkingIndex = 0
     let thinkingInterval: ReturnType<typeof setInterval> | undefined
 
@@ -199,6 +202,7 @@ export default function ChatPage() {
         headers: { 'Content-Type': 'application/json' },
         // History is loaded server-side from the session; the client only names the session.
         body: JSON.stringify({ message, sessionId, mode: videoMode ? 'voice' : 'text', lang }),
+        signal: reply.signal,
       })
 
       if (res.status === 401) {
@@ -251,6 +255,7 @@ export default function ChatPage() {
         },
       )
 
+      if (reply.signal.aborted) return
       if (assembled === '') {
         setMessages([...withUser, { role: 'assistant', content: errorMsg || `${t('common.something_wrong')} (code: empty_reply)` }])
       } else {
@@ -273,11 +278,12 @@ export default function ChatPage() {
         if (rest) say(rest)
       }
     } catch {
+      if (reply.signal.aborted) return // a newer turn has taken over
       setMessages([...withUser, { role: 'assistant', content: `${t('common.something_wrong')} (code: network)` }])
     } finally {
       if (thinkingTimer !== undefined) clearTimeout(thinkingTimer)
       if (thinkingInterval !== undefined) clearInterval(thinkingInterval)
-      setLoading(false)
+      if (replyRef.current === reply) setLoading(false)
     }
   }
 

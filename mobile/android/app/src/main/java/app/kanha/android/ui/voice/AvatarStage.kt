@@ -99,6 +99,11 @@ class AvatarBridge {
         finishAll()
     }
 
+    /** Holds him mid-sentence, and lets him go on. */
+    fun pause() { webView?.evaluateJavascript("window.kanhaAvatar&&window.kanhaAvatar.pause&&window.kanhaAvatar.pause()", null) }
+
+    fun resume() { webView?.evaluateJavascript("window.kanhaAvatar&&window.kanhaAvatar.resume&&window.kanhaAvatar.resume()", null) }
+
     fun setOutfit(id: String) {
         if (id !in OUTFIT_IDS) return
         if (!ready) { pendingOutfit = id; return }

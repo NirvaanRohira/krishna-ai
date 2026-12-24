@@ -151,8 +151,15 @@ word (`KanhaError.Limit`: the server's own text from `lib/quota.ts`, only for `c
   asked for when voice mode opens, never at start; if the answer is no, typing still works.
   Partial words show as you speak.
 - **The same turn-taking as the website** (`VoiceController`): sends after a pause; after four
-  silent tries it rests until tapped; the mic is closed while he speaks; the orb interrupts him.
-  Requests use `mode: "voice"`, so replies are short and spoken, with no book page.
+  silent tries it rests until tapped; the orb interrupts him. It asks the recogniser for a 0.9 s
+  pause, and a turn that stops on "because" is carried on, not answered.
+- **Talking over him (0.7.0, `TalkOver`):** while he speaks the app reads only how loud the
+  echo-cancelled microphone is (`core/TalkOverDetector`; no sound is stored, recognised or sent).
+  About 0.3 s of something clearly louder than his own leakage pauses him and starts the recogniser.
+  Words: the turn is theirs. None within 2.5 s: he carries on from where he paused, and after two
+  such mistakes it's taps only. Known limit: the first word or so of an interruption is spent on
+  noticing it. Phones without an echo canceller only have tapping. **Not yet tried on a real phone.**
+- Requests use `mode: "voice"`, so replies are short and spoken, with no book page.
 - **Speaking:** the reply is cut into sentences as it streams (`core/SpokenSentences`, a port of
   the website's queue), each voiced by `/api/tts` one sentence ahead of the one playing. Captions
   show the sentence being spoken. Voice quotas give the server's own message.

@@ -80,6 +80,7 @@ fun VoiceScreen(graph: AppGraph, chat: ChatViewModel, lang: Lang, onClose: () ->
     val state by voice.state.collectAsStateWithLifecycle()
     val caption by voice.caption.collectAsStateWithLifecycle()
     val heard by voice.heard.collectAsStateWithLifecycle()
+    val canTalkOver by voice.canTalkOver.collectAsStateWithLifecycle()
     val notice by voice.notice.collectAsStateWithLifecycle()
 
     // Keep the screen awake while talking; stop everything when leaving.
@@ -149,7 +150,11 @@ fun VoiceScreen(graph: AppGraph, chat: ChatViewModel, lang: Lang, onClose: () ->
                 VoiceState.Off -> if (hi) "बोलने के लिए छुएँ" else "Tap to talk"
                 VoiceState.Listening -> if (hi) "सुन रहा हूँ…" else "Listening…"
                 VoiceState.Thinking -> if (hi) "विचार कर रहा हूँ…" else "Reflecting…"
-                VoiceState.Speaking -> if (hi) "रोकने के लिए छुएँ" else "Tap to stop him"
+                VoiceState.Speaking -> when {
+                    canTalkOver -> if (hi) "रोकने के लिए बोलें या छुएँ" else "Talk or tap to interrupt"
+                    hi -> "रोकने के लिए छुएँ"
+                    else -> "Tap to stop him"
+                }
                 VoiceState.Unsupported -> if (hi) "इस फ़ोन पर आवाज़ पहचान उपलब्ध नहीं है।" else "This phone has no speech recogniser."
                 VoiceState.Denied -> if (hi) "माइक्रोफ़ोन की अनुमति नहीं है। फ़ोन की सेटिंग में दे सकते हैं।" else "No microphone permission. You can allow it in the phone’s settings."
             }

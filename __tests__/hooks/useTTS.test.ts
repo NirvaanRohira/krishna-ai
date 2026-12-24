@@ -237,6 +237,31 @@ describe('useTTS generation-cancel', () => {
     })
     expect(createdAudios.length).toBe(2)
   })
+
+  it('fetches the next sentence, and only the next, while one is playing', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => ({ ok: true, blob: async () => new Blob(['a']) }))
+    Object.defineProperty(global, 'fetch', { value: fetchMock, writable: true, configurable: true })
+    const { result } = renderHook(() => useTTS())
+    await act(async () => { result.current.enqueue('One.'); result.current.enqueue('Two.'); result.current.enqueue('Three.') })
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(createdAudios.length).toBe(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await act(async () => { createdAudios[0].onended?.(); await new Promise((r) => setTimeout(r, 0)) })
+    expect(createdAudios.length).toBe(2) // already here: no wait between sentences
+    expect(fetchMock.mock.calls.map((c) => JSON.parse(c[1].body).text)).toEqual(['One.', 'Two.', 'Three.'])
+  })
+
+  it('stopping him cancels the sentence being fetched and drops the rest', async () => {
+    let signal: AbortSignal | undefined
+    const fetchMock = vi.fn().mockImplementation((_u: string, o: RequestInit) => { signal = o.signal!; return new Promise(() => {}) })
+    Object.defineProperty(global, 'fetch', { value: fetchMock, writable: true, configurable: true })
+    const { result } = renderHook(() => useTTS())
+    act(() => { result.current.enqueue('One.'); result.current.enqueue('Two.') })
+    act(() => { result.current.stop() })
+    expect(signal!.aborted).toBe(true)
+    await act(async () => { await Promise.resolve() })
+    expect(createdAudios.length).toBe(0)
+  })
 })
 
 describe('useTTS phrase cache', () => {

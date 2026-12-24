@@ -106,6 +106,24 @@ describe('POST /api/chat: the reply', () => {
     expect(saved()).toEqual([expect.anything(), 'sess-123', 'what is karma?', 'The soul is eternal', []])
   })
 
+  it('finishes and saves the reply when the person interrupts or leaves part-way', async () => {
+    let more!: () => void
+    vi.mocked(generateTextStream).mockImplementation(async function* () {
+      yield 'The soul '
+      await new Promise<void>((r) => { more = r })
+      yield 'is eternal'
+    })
+    const reader = (await post({ message: 'what is karma?' })).body!.getReader()
+    await reader.read()
+    const rest = reader.read()
+    await vi.waitFor(() => expect(more).toBeDefined())
+    await reader.cancel()
+    await rest
+    more()
+    await vi.waitFor(() => expect(saveExchange).toHaveBeenCalled())
+    expect(saved()).toEqual([expect.anything(), 'sess-123', 'what is karma?', 'The soul is eternal', []])
+  })
+
   it('writes from the person’s profile and the passages found, with the profile first', async () => {
     await ask('My brother insulted my wife and I keep replaying it')
     expect(loadAndInjectProfile).toHaveBeenCalledWith('user-123', expect.anything())

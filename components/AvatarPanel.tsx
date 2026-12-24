@@ -78,7 +78,7 @@ export default function AvatarPanel({ onClose, onSend, loading, caption, getAnal
     off: t('voice.paused'),
     listening: t('voice.listening'),
     thinking: t('voice.thinking'),
-    speaking: t('voice.speaking'),
+    speaking: t(voice.talkOver ? 'voice.speaking_talk' : 'voice.speaking'),
     unsupported: t('voice.unsupported'),
     denied: t('voice.denied'),
   }

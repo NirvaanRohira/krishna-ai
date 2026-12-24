@@ -47,9 +47,10 @@ class Listener(context: Context, private val onHeard: (Heard) -> Unit) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (lang == Lang.HI) "hi-IN" else "en-IN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            // The same pause as the website's voice mode before a turn is taken as finished.
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
+            // How long a pause ends the turn (a request: some recognisers use their own). A turn that
+            // stops on "because" is carried on by VoiceController.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
         }
         runCatching { recognizer?.startListening(intent) }.onFailure { onHeard(Heard.Failed(SpeechRecognizer.ERROR_CLIENT)) }
     }

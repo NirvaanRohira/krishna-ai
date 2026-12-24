@@ -7,6 +7,7 @@ import app.kanha.core.KanhaApi
 import app.kanha.core.KanhaError
 import app.kanha.core.Lang
 import app.kanha.core.SpokenSentences
+import app.kanha.core.TurnTaking
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -24,8 +25,12 @@ enum class VoiceState { Off, Listening, Thinking, Speaking, Unsupported, Denied 
 /**
  * A hands-free conversation, turn by turn, as on the website (hooks/useVoiceConversation.ts):
  * listen until the person pauses, send it (voice mode: short spoken replies, no book page),
- * speak the reply a sentence at a time as it streams in, then listen again. The microphone is
- * closed while Kanha speaks; a tap interrupts him. The turns are part of the same conversation
+ * speak the reply a sentence at a time as it streams in, then listen again.
+ *
+ * Interrupting: a tap always works. On phones with an echo canceller, talking does too ([TalkOver]):
+ * he pauses at once and the recogniser listens. If words come, the turn is theirs; if none do (a
+ * noise in the room), he carries on from where he stopped. After two such mistakes it's taps only.
+ * The turns are part of the same conversation
  * as Talk, so they appear there and in Conversations.
  */
 class VoiceController(
@@ -52,6 +57,16 @@ class VoiceController(
     private var active = false
     private var emptyTurns = 0
     private var turn: Job? = null
+    private val talkOver = TalkOver(scope, ::onTalkedOver)
+    private var mistakes = 0
+    /** He is paused while the recogniser finds out whether someone is really talking. */
+    private val held = MutableStateFlow(false)
+    private var holdTimer: Job? = null
+    /** Words from a turn that stopped on "because", kept while listening for the rest. */
+    private var carried = ""
+    private val _canTalkOver = MutableStateFlow(talkOver.available)
+    /** Whether talking, not only tapping, interrupts him. */
+    val canTalkOver: StateFlow<Boolean> = _canTalkOver
 
     private val hi get() = lang() == Lang.HI
 
@@ -98,17 +113,77 @@ class VoiceController(
     }
 
     private fun listen() {
+        carried = ""
         _heard.value = ""
         _caption.value = ""
         _state.value = VoiceState.Listening
-        listener.start(lang())
+        startListener()
+    }
+
+    /** The recogniser needs the microphone to itself. */
+    private fun startListener() {
+        scope.launch {
+            talkOver.stop()
+            if (_state.value == VoiceState.Listening) listener.start(lang())
+        }
+    }
+
+    private fun watchForTalking() {
+        if (active && _canTalkOver.value) talkOver.start()
+    }
+
+    private fun onTalkedOver() {
+        if (_state.value != VoiceState.Speaking || held.value) return
+        held.value = true
+        avatar.pause()
+        phone.pause()
+        carried = ""
+        _state.value = VoiceState.Listening
+        startListener()
+        holdTimer = scope.launch {
+            delay(HOLD_MS)
+            carryOn()
+        }
+    }
+
+    /** Words came: the turn is theirs. */
+    private fun takeTheFloor() {
+        silence()
+        chat.stop()
+        _state.value = VoiceState.Listening
+    }
+
+    /** No words came: it was a noise. He goes on from where he paused. */
+    private fun carryOn() {
+        if (!held.value) return
+        holdTimer?.cancel()
+        listener.stop()
+        if (++mistakes >= MAX_MISTAKES) _canTalkOver.value = false
+        _state.value = VoiceState.Speaking
+        held.value = false
+        avatar.resume()
+        phone.resume()
+        watchForTalking()
     }
 
     private fun onHeard(h: Heard) {
         if (_state.value != VoiceState.Listening) return
+        if (held.value) {
+            val words = when (h) { is Heard.Partial -> h.text; is Heard.Final -> h.text; is Heard.Failed -> "" }
+            if (words.isBlank()) { if (h !is Heard.Partial) carryOn(); return }
+            takeTheFloor()
+        }
         when (h) {
-            is Heard.Partial -> _heard.value = h.text
-            is Heard.Final -> if (h.text.isBlank()) emptyTurn() else { emptyTurns = 0; submit(h.text) }
+            is Heard.Partial -> _heard.value = "$carried ${h.text}".trim()
+            is Heard.Final -> {
+                val text = "$carried ${h.text}".trim()
+                when {
+                    h.text.isBlank() -> emptyTurn()
+                    // "…because": listen for the rest before answering.
+                    carried.isEmpty() && TurnTaking.isUnfinished(text) -> { carried = text; _heard.value = text; startListener() }
+                    else -> { emptyTurns = 0; submit(text) }
+                }
+            }
             is Heard.Failed -> when (h.code) {
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> emptyTurn()
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> permissionDenied()
@@ -128,6 +203,7 @@ class VoiceController(
     /** Silence for a while: try again a few times, then rest until tapped (as on the website). */
     private fun emptyTurn() {
         if (!active) return
+        if (carried.isNotEmpty()) { emptyTurns = 0; submit(carried); return } // that was all, after all
         emptyTurns++
         if (emptyTurns >= MAX_EMPTY_TURNS) {
             pause()
@@ -139,6 +215,7 @@ class VoiceController(
 
     private fun submit(text: String) {
         listener.stop()
+        carried = ""
         _heard.value = text
         _state.value = VoiceState.Thinking
         val before = chat.messages.value.size
@@ -175,10 +252,13 @@ class VoiceController(
             }
             for ((sentence, audio) in voiced) {
                 val bytes = audio.await() ?: break
+                held.first { !it }
                 _state.value = VoiceState.Speaking
                 _caption.value = sentence
+                watchForTalking()
                 if (!avatar.play(bytes)) phone.play(bytes)
             }
+            held.first { !it }
             _caption.value = ""
             failure?.let { _notice.value = it }
             if (active && _notice.value == null) listen() else pause()
@@ -198,6 +278,9 @@ class VoiceController(
     private fun silence() {
         turn?.cancel()
         turn = null
+        holdTimer?.cancel()
+        held.value = false
+        talkOver.cancel()
         avatar.stop()
         phone.stop()
         _caption.value = ""
@@ -205,5 +288,8 @@ class VoiceController(
 
     private companion object {
         const val MAX_EMPTY_TURNS = 4
+        const val MAX_MISTAKES = 2
+        /** How long he stays paused waiting for a first word. */
+        const val HOLD_MS = 2500L
     }
 }

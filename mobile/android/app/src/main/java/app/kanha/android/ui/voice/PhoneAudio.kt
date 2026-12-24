@@ -35,6 +35,10 @@ class PhoneAudio(private val context: Context) {
         cont.invokeOnCancellation { stop() }
     }
 
+    fun pause() { runCatching { player?.pause() } }
+
+    fun resume() { runCatching { player?.start() } }
+
     fun stop() {
         player?.let { runCatching { it.stop() }; it.release() }
         player = null

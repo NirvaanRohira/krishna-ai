@@ -17,11 +17,16 @@ function announceCaption(text: string) {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('kanha:caption', { detail: text }))
 }
 
+/** A sentence to say. Its audio is fetched while the one before it plays, so there is no gap. */
+type Line = { text: string; audio?: Promise<Blob | null> }
+
 export function useTTS({ defaultEnabled = true }: { defaultEnabled?: boolean } = {}) {
   const [enabled, setEnabled] = useState(defaultEnabled)
   const enabledRef = useRef(defaultEnabled)
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  const queueRef = useRef<string[]>([])
+  const queueRef = useRef<Line[]>([])
+  // Cancels audio still being fetched when he is stopped.
+  const fetchingRef = useRef<AbortController | null>(null)
   const processingRef = useRef(false)
   // Bumped on every stop(). Any in-flight processNext whose captured generation no longer
   // matches must bail before constructing/playing audio — otherwise a stale sentence plays
@@ -54,6 +59,8 @@ export function useTTS({ defaultEnabled = true }: { defaultEnabled?: boolean } =
     announceCaption('')
     generationRef.current++
     queueRef.current = []
+    fetchingRef.current?.abort()
+    fetchingRef.current = null
     processingRef.current = false
     if (audioRef.current) {
       audioRef.current.pause()
@@ -114,6 +121,40 @@ export function useTTS({ defaultEnabled = true }: { defaultEnabled?: boolean } =
     } catch { /* element already attached / unsupported — plays without lip-sync */ }
   }, [getAnalyser])
 
+  /** The audio for a sentence, or null if it can't be had (that sentence is then skipped). */
+  const fetchAudio = useCallback(async (text: string): Promise<Blob | null> => {
+    const cache = phraseCacheRef.current
+    const cached = cache.get(text)
+    if (cached) return cached
+    const ctrl = (fetchingRef.current ??= new AbortController())
+    try {
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, lang: document.documentElement.lang === 'hi' ? 'hi' : 'en' }),
+        signal: ctrl.signal,
+      })
+      if (!res.ok) return null
+      const blob = await res.blob()
+      if (text.length <= PHRASE_CACHE_MAX_CHARS) {
+        if (cache.size >= PHRASE_CACHE_MAX_ENTRIES) {
+          const oldest = cache.keys().next().value
+          if (oldest !== undefined) cache.delete(oldest)
+        }
+        cache.set(text, blob)
+      }
+      return blob
+    } catch {
+      return null
+    }
+  }, [])
+
+  /** Fetch only the next sentence early: speech is paid for, and he may be interrupted. */
+  const prefetchNext = useCallback(() => {
+    const next = queueRef.current[0]
+    if (next && enabledRef.current) next.audio ??= fetchAudio(next.text)
+  }, [fetchAudio])
+
   // processNext re-schedules itself from audio callbacks. Recursion goes through a ref
   // (React 19 forbids a callback reading its own binding before declaration).
   const processNextRef = useRef<() => void>(() => {})
@@ -126,30 +167,13 @@ export function useTTS({ defaultEnabled = true }: { defaultEnabled?: boolean } =
     }
     processingRef.current = true
     const gen = generationRef.current
-    const text = queueRef.current.shift()!
+    const line = queueRef.current.shift()!
+    const { text } = line
     try {
-      let blob = phraseCacheRef.current.get(text)
-      if (!blob) {
-        const res = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, lang: document.documentElement.lang === 'hi' ? 'hi' : 'en' }),
-        })
-        // A stop() during the fetch invalidates this generation — drop the stale result.
-        if (gen !== generationRef.current) return
-        if (!res.ok || !enabledRef.current) { processNextRef.current(); return }
-        blob = await res.blob()
-        if (gen !== generationRef.current) return
-        if (text.length <= PHRASE_CACHE_MAX_CHARS) {
-          const cache = phraseCacheRef.current
-          if (cache.size >= PHRASE_CACHE_MAX_ENTRIES) {
-            const oldest = cache.keys().next().value
-            if (oldest !== undefined) cache.delete(oldest)
-          }
-          cache.set(text, blob)
-        }
-      }
-      if (!enabledRef.current) { processNextRef.current(); return }
+      const blob = await (line.audio ?? fetchAudio(text))
+      // A stop() during the fetch invalidates this generation — drop the stale result.
+      if (gen !== generationRef.current) return
+      if (!blob || !enabledRef.current) { processNextRef.current(); return }
       const url = URL.createObjectURL(blob)
       currentUrlRef.current = url
       const audio = new Audio(url)
@@ -162,12 +186,21 @@ export function useTTS({ defaultEnabled = true }: { defaultEnabled?: boolean } =
       audio.onended = () => { release(); processNextRef.current() }
       audio.onerror = () => { release(); processNextRef.current() }
       // play() can reject (autoplay policy) — recover the queue instead of stalling (bug 4).
-      audio.play().then(() => { announceSpeaking(true); announceCaption(text) }).catch(() => { release(); processNextRef.current() })
+      audio.play().then(() => {
+        if (gen !== generationRef.current) return
+        announceSpeaking(true)
+        announceCaption(text)
+        prefetchNext()
+      }).catch(() => {
+        release()
+        // Stopped before it began: whatever is queued now belongs to a newer reply.
+        if (gen === generationRef.current) processNextRef.current()
+      })
     } catch {
       if (gen !== generationRef.current) return
       processNextRef.current()
     }
-  }, [attachToAnalyser])
+  }, [attachToAnalyser, fetchAudio, prefetchNext])
   useLayoutEffect(() => { processNextRef.current = processNext }, [processNext])
 
   // Unlock audio (iOS Safari) — call during a user gesture (e.g. send button).
@@ -187,9 +220,10 @@ export function useTTS({ defaultEnabled = true }: { defaultEnabled?: boolean } =
   // Enqueue a sentence — starts playing immediately if idle
   const enqueue = useCallback((text: string) => {
     if (!enabledRef.current || !text.trim()) return
-    queueRef.current.push(text.trim())
+    queueRef.current.push({ text: text.trim() })
     if (!processingRef.current) processNext()
-  }, [processNext])
+    else prefetchNext()
+  }, [processNext, prefetchNext])
 
   // speak: stop current, replace queue (used for non-streaming fallback)
   const speak = useCallback((text: string) => {

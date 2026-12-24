@@ -8,6 +8,8 @@
 //                                      finishes (or fails). No 'started' in time: the app plays
 //                                      the audio itself (some WebViews block page audio).
 //   kanhaAvatar.stop()               silences him at once (the person tapped to interrupt)
+//   kanhaAvatar.pause() / resume()   holds him mid-sentence while the app checks whether someone is
+//                                    really talking over him, and lets him go on if not
 //   kanhaAvatar.setOutfit(id)        kanha | royal | pastoral | divine
 //   on load                          → {type:'ready'}; if the painted player can't start, 3D takes over
 //
@@ -21,7 +23,7 @@ const KrishnaAvatar = dynamic(() => import('@/components/KrishnaAvatar'), { ssr:
 const PaintedAvatar = dynamic(() => import('@/components/PaintedAvatar'), { ssr: false })
 
 type Bridge = { postMessage: (message: string) => void }
-type AvatarApi = { play: (b64: string, id: number) => void; stop: () => void; setOutfit: (id: string) => void }
+type AvatarApi = { play: (b64: string, id: number) => void; stop: () => void; pause: () => void; resume: () => void; setOutfit: (id: string) => void }
 
 function tell(message: Record<string, unknown>) {
   const bridge = (window as unknown as { KanhaApp?: Bridge }).KanhaApp
@@ -87,6 +89,8 @@ export default function AvatarEmbed({ initialOutfit }: { initialOutfit: string }
         })()
       },
       stop,
+      pause() { ctxRef.current?.suspend().catch(() => {}) },
+      resume() { ctxRef.current?.resume().catch(() => {}) },
       setOutfit(id) {
         if (OUTFITS.some((o) => o.id === id)) { setOutfit(id); setPaintedFailed(false) }
       },

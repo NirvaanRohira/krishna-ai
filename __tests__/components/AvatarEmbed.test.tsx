@@ -14,13 +14,14 @@ describe('AvatarEmbed', () => {
     const { default: AvatarEmbed } = await import('@/components/AvatarEmbed')
     const { getByTestId } = render(<AvatarEmbed initialOutfit="royal" />)
     expect(postMessage).toHaveBeenCalledWith(JSON.stringify({ type: 'ready' }))
-    const api = (window as unknown as { kanhaAvatar: { setOutfit(id: string): void; stop(): void } }).kanhaAvatar
+    const api = (window as unknown as { kanhaAvatar: { setOutfit(id: string): void; stop(): void; pause(): void; resume(): void } }).kanhaAvatar
     expect(getByTestId('avatar').dataset.outfit).toContain('royal')
     act(() => api.setOutfit('divine'))
     expect(getByTestId('avatar').dataset.outfit).toBe('divine')
     act(() => api.setOutfit('<script>'))
     expect(getByTestId('avatar').dataset.outfit).toBe('divine')
-    api.stop()
+    // Before he has said anything there is nothing to hold; the app may still ask.
+    expect(() => { api.pause(); api.resume(); api.stop() }).not.toThrow()
   })
 
   it('without an app listening (a plain browser) nothing breaks', async () => {

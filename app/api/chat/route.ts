@@ -102,7 +102,10 @@ export async function POST(req: Request) {
   let usagePromptChars = 0
   let usageResponse = ''
   let said = ''
-  const say = async (v: string) => { if (v) { said += v; await writer.write(sseChunk({ t: 'c', v })) } }
+  // The person may have gone, or interrupted him: the reply is still finished and saved, so the
+  // conversation he remembers has no hole in it.
+  const send = (bytes: Uint8Array) => writer.write(bytes).catch(() => {})
+  const say = async (v: string) => { if (v) { said += v; await send(sseChunk({ t: 'c', v })) } }
 
   ;(async () => {
     try {
@@ -122,12 +125,12 @@ export async function POST(req: Request) {
       // ── Greeting fast path: nothing to check or look up ──────────
       if (isGreetingMessage(message)) {
         const systemPrompt = withVoiceMode(await loadAndInjectProfile(user.id, supabase), voice)
-        await writer.write(sseChunk({ t: 's', id: sessionId, src: [] }))
+        await send(sseChunk({ t: 's', id: sessionId, src: [] }))
         const gate = new ReplyGate([], voice)
         await write(gate, buildPrompt([], recentHistory, message, systemPrompt, { voice }), { lang: msgLang, kind: 'light' })
         await say(gate.end())
         await saveExchange(supabase, sessionId, message, gate.text, [])
-        await writer.write(sseChunk('[DONE]'))
+        await send(sseChunk('[DONE]'))
         return
       }
 
@@ -144,16 +147,16 @@ export async function POST(req: Request) {
       const fixedResponse = letsModelAnswer(category, recentHistory, message) ? undefined : getGuardrailResponse(category, replyLang, momentOf(message) === 'harm')
 
       if (fixedResponse !== undefined) {
-        await writer.write(sseChunk({ t: 's', id: sessionId, src: [] }))
+        await send(sseChunk({ t: 's', id: sessionId, src: [] }))
         const tokens = fixedResponse.match(/\S+\s*/g) ?? [fixedResponse]
         for (const token of tokens) {
-          await writer.write(sseChunk({ t: 'c', v: token }))
+          await send(sseChunk({ t: 'c', v: token }))
         }
         await saveExchange(supabase, sessionId, message, fixedResponse, [], false)
         if (category === 'CRISIS') {
           await endSession(supabase, sessionId)
         }
-        await writer.write(sseChunk('[DONE]'))
+        await send(sseChunk('[DONE]'))
         return
       }
 
@@ -168,7 +171,7 @@ export async function POST(req: Request) {
         await say(line)
         return line
       }
-      await writer.write(sseChunk({ t: 's', id: sessionId, src: [] }))
+      await send(sseChunk({ t: 's', id: sessionId, src: [] }))
       const gate = new ReplyGate(passages, voice || momentWith(recentHistory, message).moment !== 'ordinary')
       await write(gate, buildPrompt(passages, recentHistory, message, systemPrompt, { voice }), { lang: msgLang, kind })
       await say(gate.end())
@@ -177,10 +180,10 @@ export async function POST(req: Request) {
       // is sent and stored, not everything the search turned up.
       const text = gate.text + (await addHelpline())
       const sources = gate.leaf ? [await leafSource(supabase, gate.leaf)] : []
-      await writer.write(sseChunk({ t: 's', id: sessionId, src: publicSources(sources) }))
+      await send(sseChunk({ t: 's', id: sessionId, src: publicSources(sources) }))
       await saveExchange(supabase, sessionId, message, text, sources)
 
-      await writer.write(sseChunk('[DONE]'))
+      await send(sseChunk('[DONE]'))
     } catch (err) {
       // Log the real error server-side; never send provider/DB internals to the browser.
       // A short category (ai_model, ai_auth, ai_quota…) is safe to show and makes
@@ -193,20 +196,20 @@ export async function POST(req: Request) {
         const lang = hi || detectLanguage(message) === 'hi' ? 'hi' : 'en'
         await say(said ? `\n\n${harmHelpline(lang)}` : getGuardrailResponse('CRISIS', lang, true)!)
         await saveExchange(supabase, sessionId, message, said, [], false).catch((e) => log.error('chat', 'save failed', { sessionId }, e))
-        await writer.write(sseChunk('[DONE]'))
+        await send(sseChunk('[DONE]'))
         return
       }
       const busy = code === 'ai_quota' || code === 'ai_timeout' || code === 'ai_unavailable'
       const msg = busy
         ? (hi ? 'कान्हा अभी जवाब नहीं दे पा रहे। कृपया एक मिनट बाद फिर से कोशिश करें।' : 'Kanha can’t answer just now. Please try again in a minute.')
         : (hi ? 'कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।' : 'Something went wrong. Please try again.')
-      await writer.write(sseChunk({ t: 'e', msg, code }))
+      await send(sseChunk({ t: 'e', msg, code }))
     } finally {
       // After [DONE] has been sent, so it never delays the reply.
       if (usagePromptChars > 0) {
         await recordLlmUsage(supabase, Math.ceil(usagePromptChars / 3.5), estimateTokens(usageResponse))
       }
-      await writer.close()
+      await writer.close().catch(() => {})
     }
   })()
 

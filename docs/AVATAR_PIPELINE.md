@@ -103,9 +103,20 @@ invented names. Captions show **the sentence being spoken** (`kanha:caption` fro
 the whole reply.
 
 Avatar mode is a **hands-free voice conversation** (`hooks/useVoiceConversation.ts`): it
-listens on open, sends after a 1.6 s pause, keeps the mic closed while Kanha speaks, and
-listens again afterwards. Tapping the orb interrupts him (the rest of that reply stays
-silent), sends early, or pauses. Typing is behind the keyboard button, and shown
+listens on open, sends when the turn sounds finished, and listens again after he speaks.
+Tapping the orb interrupts him (the rest of that reply stays silent), sends early, or pauses.
+
+- **When a turn is over** (`lib/voice/turns.ts`): 0.7 s of silence once the recogniser has settled
+  the words, 1.2 s while they are still a guess, 2.2 s after "because", "lekin", "um" and the like.
+  (It was a flat 1.6 s.)
+- **No gap between his sentences:** `useTTS` fetches the next one while one plays. Only one ahead,
+  because speech is paid for and he may be interrupted.
+- **Talking over him** works in Chrome and Edge on a computer, where the recogniser can be given an
+  echo-cancelled microphone. He stops for "stop", "ruko" or two or more words that aren't his own;
+  not for "haan" or "okay". If his own voice is recognised three times, the echo canceller isn't
+  coping and it goes back to tapping. Phone browsers can't do this, so there it's tapping only.
+- A new turn aborts the reply still being written on screen; the server finishes and saves it.
+ Typing is behind the keyboard button, and shown
 automatically where the browser has no speech recognition or the mic is refused.
 
 Avatar mode opens on Kanha (above); the outfit sheet also offers Royal, Divine and Pastoral (which also shows
