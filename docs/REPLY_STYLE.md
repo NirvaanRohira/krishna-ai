@@ -72,13 +72,15 @@ twice in a conversation.
 
 **Where verses come from: search by meaning.** The corpus (`krishna_corpus`) is 15,313 passages of bare
 Sanskrit, so searching it with someone's worries returned obscure lines. Kanha now searches a
-library of plain meanings in our own words (`data/scripture/*.txt`): 1,402 passages under 217 parent scenes.
+library of plain meanings in our own words (`data/scripture/*.txt`): 1,408 passages under 223 parent scenes.
 
 - **Covered verse by verse:** the Gita (all 700 verses), the Yoga Sutras and eight Upanishads.
   **The Bhagavatam** is covered chapter by chapter, plus about 60 well-known verses, not its 14,062 verses one by one.
 - **The Mahabharata outside the Gita** (`mahabharata.txt`, 30 short accounts people ask about: Karna, Bhishma, Abhimanyu, Draupadi) and
   **what the books do and don't say** (`tradition.txt`: Radha, caste, meat, sayings that aren't the Gita's). They come from no
   single verse, so they feed Kanha's words and never appear on a leaf. A later or popular telling is marked as one.
+  Left alone the model softens what the Gita asks ("it never says to stop feeling anger"), so `tradition.txt` also holds a checked
+  answer for anger, desire, pride, envy, hatred, lying and violence, and the prompt says to follow it. A new wrong answer is usually fixed there.
 - **Parent and child:** a verse is found on its own; the model also gets the scene it belongs to.
 - **Contextual:** each vector mixes the verse's meaning with the meaning inside its scene.
 - **Semantic plus keyword:** `match_scripture()` in Postgres. The embedding model (gte-small) runs inside our
@@ -86,10 +88,10 @@ library of plain meanings in our own words (`data/scripture/*.txt`): 1,402 passa
   keywords alone are used; if the search is down, Kanha replies without a verse.
 - gte-small reads only English, so Hindi, Hinglish and short follow-ups are first put into one English
   sentence by the small safety-check model (`lib/scripture/understand.ts`).
-- Four passages reach the prompt (six for a question about the texts), none for grief, harm or small talk.
+- Four passages reach the prompt (ten for a question about the texts), none for grief, harm or small talk.
 
 Measured on 60 questions (`evals/search.json`): the right verse is first for 39 and in the top five for
-55 (24 Dec 2026); keywords alone managed 30 and 45.
+56 (24 Dec 2026); keywords alone managed 30 and 45.
   For a question about the Gita the word "Gita" is left out of the search, because it finds talk about the book instead of
   its verses: on 14 unseen questions the right verse came back for 14 instead of 12. The questions and right answers are ours, and were used to
 set the keyword weight, so expect somewhat less in real use.

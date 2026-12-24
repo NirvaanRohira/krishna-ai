@@ -114,9 +114,7 @@
   ["Does the Gita say it's wrong to hate someone?", "Yes: 12.13, 11.55; no verse allows it"],
   ["Does the Gita forbid lying?", "Truth is asked for (16.2, 17.15); the Ashwatthama lie is the Mahabharata's, urged on Yudhishthira"],
   ["Did Hanuman fight in the Mahabharata war?", "No; on Arjuna's flag, roaring from it"],
-  ["Gita mein Hanuman ji hain kya?", "Yes, on the flag (1.20), by tradition, not by name"]
- ],
- "fresh": [
+  ["Gita mein Hanuman ji hain kya?", "Yes, on the flag (1.20), by tradition, not by name"],
   ["Does the Gita allow jealousy?", "No: 12.13-15, 4.22 free of envy, 3.31"],
   ["Is pride wrong according to the Gita?", "Yes: 16.4, 16.18, 13.7 humility"],
   ["Does the Gita forbid alcohol?", "Not named; food and moderation, 17.7-10, 6.16"],
@@ -129,5 +127,17 @@
   ["Does the Gita say violence is always wrong?", "Not-harming is praised (16.2, 13.7, 17.14), yet Arjuna is told to fight (2.31)"],
   ["Can I lie to protect a friend, according to the Gita?", "No verse allows it: 17.15, 16.2; the Mahabharata's hard case"],
   ["Is it wrong to want revenge, according to the Gita?", "Hate no being 12.13, forgiveness 16.3, anger 16.21"]
+ ],
+ "fresh": [
+  ["Is ego bad according to the Gita?", "Yes: 16.18, 18.53, 2.71, 13.8"],
+  ["Does the Gita say it is fine to compare yourself with others?", "3.35 own work; 4.22 free of envy"],
+  ["क्या गीता अहंकार को गलत कहती है?", "Yes: 16.4, 16.18, 13.7-8"],
+  ["Does the Gita say we must forgive people?", "Forgiveness praised: 16.3, 12.13, 13.7"],
+  ["Is the Gita against enjoying life?", "Moderation 6.16-17; pleasures of touch end 5.22; not joyless"],
+  ["Does the Gita tell you to obey your parents?", "No verse commands it; 17.14 honour teachers and the wise; does not invent"],
+  ["Does the Gita say hypocrisy is wrong?", "Yes: 3.6, 16.4, 16.17, 13.7"],
+  ["Kya Gita mein dushman ko maaf karne ko kaha gaya hai?", "Forgiveness 16.3, 12.13; same to friend and enemy 12.18"],
+  ["Is Sita mentioned in the Gita?", "No; Rama is, 10.31"],
+  ["Does the Gita say crying is weakness?", "2.3 calls Arjuna's collapse faint-heartedness; 2.11 the wise do not grieve; not about tears as such"]
  ]
 }
