@@ -26,6 +26,23 @@ const QWEN: Choice = { provider: 'groq', model: 'qwen/qwen3.8-27b' }
 /** Who checks replies afterwards: not the model that wrote them first, so it doesn't mark its own work. */
 export const reviewers = (): Choice[] => [GPT_OSS, ...(process.env.OPENROUTER_API_KEY ? [DEEPSEEK] : [])]
 
+type Checker = Choice & { body: Record<string, unknown> }
+// Room to think before the answer: at the usual limit a long check was cut off in the middle.
+const ROOM = { max_tokens: 4000 }
+
+/**
+ * Who reads a reply about the books before it is shown (lib/check/verify.ts): two readers from different
+ * makers, side by side. In each, the next model steps in when the one before is busy.
+ */
+export function checkers(): Checker[][] {
+  const groq: Checker = { ...GPT_OSS, body: { ...ROOM, reasoning_effort: 'medium' } }
+  if (!process.env.OPENROUTER_API_KEY) return [[groq]]
+  return [
+    [{ provider: 'gpt-oss-us', model: GPT_OSS.model, body: { ...ROOM, reasoning: { effort: 'medium' } } }, groq],
+    [{ ...DEEPSEEK, body: ROOM }],
+  ]
+}
+
 export type Route = { lang: Lang; kind: Kind }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

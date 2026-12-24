@@ -8,8 +8,11 @@ import { getGuardrailResponse } from '@/lib/guardrails/responses'
 import { buildPrompt } from '@/lib/prompts/chat'
 import { harmHelpline, letsModelAnswer, momentOf, momentWith } from '@/lib/prompts/moments'
 import { ReplyGate } from '@/lib/reply-gate'
+import { checkedReply } from '@/lib/check/settle'
 import { passagesFor } from '@/lib/scripture/search'
-import { modelsFor, type Route } from '@/lib/router'
+import { modelsFor } from '@/lib/router'
+import type { Passage } from '@/lib/scripture/passages'
+import type { Kind } from '@/lib/scripture/understand'
 import { leafSource } from '@/lib/verses/source'
 import { generateTextStream, errorCode } from '@/lib/llm'
 import { startSession, saveExchange, endSession, resumeSession } from '@/lib/session'
@@ -112,22 +115,30 @@ export async function POST(req: Request) {
       const t0 = Date.now()
 
       // What language and kind of message this is decides which model writes (lib/router.ts).
-      const write = async (gate: ReplyGate, prompt: string, route: Route) => {
-        usagePromptChars = prompt.length
-        for await (const chunk of generateTextStream(prompt, { models: modelsFor(route) })) {
-          if (!usageResponse) console.log(`[timing] first word: ${Date.now() - t0}ms`)
-          usageResponse += chunk
-          await say(gate.push(chunk))
-        }
-      }
       const msgLang = detectLanguage(message)
+      const spent = (promptChars: number, answer: string) => { usagePromptChars += promptChars; usageResponse += answer }
+      // Whatever it says about the books is checked against the library before it is sent (lib/check).
+      const write = async (gate: ReplyGate, systemPrompt: string, kind: Kind, passages: Passage[]) => {
+        const models = modelsFor({ lang: msgLang, kind })
+        async function* ask(prompt: string) {
+          usagePromptChars += prompt.length
+          for await (const chunk of generateTextStream(prompt, { models })) {
+            if (!usageResponse) console.log(`[timing] first word: ${Date.now() - t0}ms`)
+            usageResponse += chunk
+            yield chunk
+          }
+        }
+        const whole = async (prompt: string) => { let out = ''; for await (const c of ask(prompt)) out += c; return out }
+        const turn = { supabase, message, history: recentHistory, passages, systemPrompt, opts: { voice, kind }, write: whole, spent }
+        for await (const piece of checkedReply(turn, ask(buildPrompt(passages, recentHistory, message, systemPrompt, { voice, kind })))) await say(gate.push(piece))
+      }
 
       // ── Greeting fast path: nothing to check or look up ──────────
       if (isGreetingMessage(message)) {
         const systemPrompt = withVoiceMode(await loadAndInjectProfile(user.id, supabase), voice)
         await send(sseChunk({ t: 's', id: sessionId, src: [] }))
         const gate = new ReplyGate([], voice)
-        await write(gate, buildPrompt([], recentHistory, message, systemPrompt, { voice }), { lang: msgLang, kind: 'light' })
+        await write(gate, systemPrompt, 'light', [])
         await say(gate.end())
         await saveExchange(supabase, sessionId, message, gate.text, [])
         await send(sseChunk('[DONE]'))
@@ -173,7 +184,7 @@ export async function POST(req: Request) {
       }
       await send(sseChunk({ t: 's', id: sessionId, src: [] }))
       const gate = new ReplyGate(passages, voice || momentWith(recentHistory, message).moment !== 'ordinary')
-      await write(gate, buildPrompt(passages, recentHistory, message, systemPrompt, { voice, kind }), { lang: msgLang, kind })
+      await write(gate, systemPrompt, kind, passages)
       await say(gate.end())
 
       // Finish: helplines if needed, the verse it carries, and one atomic save. Only the verse shown

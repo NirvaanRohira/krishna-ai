@@ -39,8 +39,8 @@ export function detectLanguage(text: string): Lang {
 
   const words = text.toLowerCase().match(/[a-z]+/g) ?? []
   const found = words.filter((w) => HINGLISH_WORDS.has(w))
-  // "main" and "hum" are English words too: alone they prove nothing.
-  const hits = found.some((w) => w !== 'main' && w !== 'hum') ? found.length : 0
+  // "main" and "hum" are English words too, and Karna is a person people ask about: alone they prove nothing.
+  const hits = found.some((w) => w !== 'main' && w !== 'hum' && w !== 'karna') ? found.length : 0
   if (words.length >= 3 && hits / words.length >= 0.2) return 'hinglish'
   if (words.length === 2 && hits === 2) return 'hinglish'
   return 'en'

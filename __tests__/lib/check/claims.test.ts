@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { mentionsBooks, release } from '@/lib/check/claims'
+
+describe('mentionsBooks', () => {
+  it.each([
+    'The Gita calls it a gate to hell.', 'I told him to think it over.', 'Arjuna sat down.', 'My mother tied me up.', 'It is in 16.21.',
+    'I never promised that.', '<page ref="gita 2.47" title="x">', 'कर्ण कुंती के पुत्र थे।', 'मैंने उनकी थकान देखी।', 'मेरी माँ ने मुझे बाँधा था।',
+    'Main makhan churata tha.', 'Maine Arjun se kaha tha.', 'Meri maa bhi thak jaati thi.',
+  ])('notices %s', (s) => expect(mentionsBooks(s)).toBe(true))
+
+  it.each([
+    'Send one message tonight.', 'What do you do for work?', 'Aaj das minute chal lo.', 'आज जल्दी सो जाओ।', 'I need you to eat something.',
+    'Rent is a number, teacher.', 'Eat first.\n<next>What did Arjuna do?|Okay</next>',
+  ])('lets %s through', (s) => expect(mentionsBooks(s)).toBe(false))
+})
+
+describe('release', () => {
+  it('gives out whole sentences and holds from the first one about the books', () => {
+    expect(release('Eat first. Then sl')).toEqual({ free: 'Eat first.', rest: ' Then sl', holding: false })
+    expect(release('Eat first. Arjuna slept. Go.')).toEqual({ free: 'Eat first.', rest: ' Arjuna slept. Go.', holding: true })
+    expect(release('Eat first', true)).toEqual({ free: 'Eat first', rest: '', holding: false })
+  })
+
+  it('does not let out half a sentence that may still name someone', () => {
+    expect(release('The one in the chariot was').free).toBe('')
+    expect(release('It says so in 2.').free).toBe('')
+  })
+
+  it('loses nothing, however the words arrive', () => {
+    const text = 'Go home. Call her!\nपहले खाना खाओ। Then "rest." Kurukshetra was loud. Bye.\n<next>a|b</next>'
+    for (const size of [1, 3, 7, 200]) {
+      let sent = '', waiting = '', holding = false
+      for (let i = 0; i < text.length; i += size) {
+        waiting += text.slice(i, i + size)
+        if (holding) continue
+        const r = release(waiting); sent += r.free; waiting = r.rest; holding = r.holding
+      }
+      expect(sent + waiting).toBe(text)
+      expect(holding).toBe(true)
+      expect(sent).not.toContain('Kuru')
+    }
+  })
+})

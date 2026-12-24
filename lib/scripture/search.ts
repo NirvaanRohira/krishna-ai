@@ -62,19 +62,30 @@ export async function searchScripture(supabase: SupabaseClient, query: string, c
   }
 }
 
-/** "What does Gita 2.47 mean?" names its verse, and numbers can't be found by meaning. */
-async function namedVerse(supabase: SupabaseClient, message: string): Promise<Passage[]> {
-  const named = namedGitaVerse(message)
-  if (!named?.verse) return []
+type Named = { ref: string; meaning: string; book_chapter: number | null; verse_from: number | null; section: unknown }
+
+async function gitaVerse(supabase: SupabaseClient, chapter: number, verse: number): Promise<Passage[]> {
   const { data } = await supabase
     .from('scripture_passages')
     .select('ref, meaning, book_chapter, verse_from, section:scripture_sections!inner(text_source, book, title, context)')
     .eq('section.text_source', 'bhagavad_gita')
-    .eq('book_chapter', named.chapter).lte('verse_from', named.verse).gte('verse_to', named.verse)
-    .limit(1).maybeSingle()
+    .eq('book_chapter', chapter).lte('verse_from', verse).gte('verse_to', verse)
+    .limit(1).maybeSingle<Named>()
   if (!data) return []
-  const s = data.section as unknown as { text_source: string; book: string; title: string; context: string }
+  const s = data.section as { text_source: string; book: string; title: string; context: string }
   return [{ source: s.text_source, ref: data.ref, meaning: data.meaning, book: s.book, title: s.title, context: s.context, chapter: data.book_chapter, verse: data.verse_from }]
+}
+
+/** "What does Gita 2.47 mean?" names its verse, and numbers can't be found by meaning. */
+async function namedVerse(supabase: SupabaseClient, message: string): Promise<Passage[]> {
+  const named = namedGitaVerse(message)
+  return named?.verse ? gitaVerse(supabase, named.chapter, named.verse) : []
+}
+
+/** Every Gita verse a reply names by number, so the check can see what it really says. */
+export async function gitaVerses(supabase: SupabaseClient, reply: string): Promise<Passage[]> {
+  const refs = [...new Set([...reply.matchAll(/\b(\d{1,2})\.(\d{1,3})\b/g)].map((m) => `${+m[1]}.${+m[2]}`))].slice(0, 5)
+  return (await Promise.all(refs.map((r) => gitaVerse(supabase, ...(r.split('.').map(Number) as [number, number]))))).flat()
 }
 
 const GITA = /\b(?:(?:in|from|by|of)\s+)?(?:the\s+)?(?:bhagavad[\s-]*)?(?:gita|geeta)\b(?:'s)?/gi

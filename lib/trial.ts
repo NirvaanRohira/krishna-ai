@@ -6,6 +6,9 @@ import { ReplyGate } from '@/lib/reply-gate'
 import type { Passage } from '@/lib/scripture/passages'
 import type { Kind } from '@/lib/scripture/understand'
 import { log } from '@/lib/log'
+import { release } from '@/lib/check/claims'
+import { settle } from '@/lib/check/settle'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 // A blind comparison of models writing the same Kanha reply (docs/REPLY_STYLE.md).
 // Open only with a private link, and only until TRIAL_ENDS. Nothing typed or answered is stored.
@@ -29,7 +32,7 @@ export const CONTESTANTS = {
 type Contestant = { provider: string; model: string; body: Record<string, unknown>; name: string; usd: { in: number; cached: number; out: number } }
 export type ContestantId = keyof typeof CONTESTANTS
 
-export type TrialReply = { id: ContestantId; name: string; text: string; ms: number; usd: number; error?: LLMErrorCode }
+export type TrialReply = { id: ContestantId; name: string; text: string; ms: number; usd: number; error?: LLMErrorCode; checks?: { text: string; problems: string[]; checked: boolean }[] }
 
 /** Closed unless a long key and a future end date are both configured, and the key matches. */
 export function trialOpen(given: string | null, now = Date.now()): boolean {
@@ -66,7 +69,7 @@ async function askPatiently({ provider, model, body }: Contestant, prompt: strin
 }
 
 /** Every model (or `only` one) answers the same prompt, through the same checks as the real chat, in random order. */
-export async function compareReplies(message: string, lang: 'en' | 'hi', passages: Passage[], history: { role: 'user' | 'assistant'; content: string }[] = [], kind?: Kind, only?: ContestantId): Promise<TrialReply[]> {
+export async function compareReplies(supabase: SupabaseClient, message: string, lang: 'en' | 'hi', passages: Passage[], history: { role: 'user' | 'assistant'; content: string }[] = [], kind?: Kind, only?: ContestantId): Promise<TrialReply[]> {
   const prompt = buildPrompt(passages, history, message, undefined, { kind })
   const moment = momentOf(message)
   const quiet = momentWith(history, message).moment !== 'ordinary'
@@ -78,13 +81,25 @@ export async function compareReplies(message: string, lang: 'en' | 'hi', passage
       const r = await askPatiently(CONTESTANTS[id], prompt)
       const gate = new ReplyGate(passages, quiet)
       // Some open models print their thinking first.
-      gate.push(r.text.replace(/<(think|thought)>[\s\S]*?<\/\1>/gi, ''))
+      const clean = (s: string) => s.replace(/<(think|thought)>[\s\S]*?<\/\1>/gi, '')
+      const draft = clean(r.text)
+      const checks: TrialReply['checks'] = []
+      // As in the real chat: what it says about the books is checked first. Comparing many models side by
+      // side shows their own words, which is the point of comparing.
+      if (only) {
+        const started = Date.now()
+        const { free, rest, holding } = kind === 'texts' ? { free: '', rest: draft, holding: true } : release(draft, true)
+        const write = async (p: string) => clean((await askPatiently(CONTESTANTS[id], p)).text)
+        gate.push(free + (holding ? await settle({ supabase, message, history, passages, opts: { kind }, write, note: (step) => checks.push(step) }, free, rest) : rest))
+        r.ms += Date.now() - started
+      } else gate.push(draft)
       gate.end()
       const text = gate.text.trim()
       return {
         id, name, ms: r.ms,
         text: text && moment === 'harm' ? `${text}\n\n${harmHelpline(lang)}` : text,
         usd: ((r.tokensIn - r.tokensCached) * usd.in + r.tokensCached * usd.cached + r.tokensOut * usd.out) / 1e6,
+        ...(only ? { checks } : {}),
         ...(text ? {} : { error: 'internal' as const }),
       }
     } catch (err) {

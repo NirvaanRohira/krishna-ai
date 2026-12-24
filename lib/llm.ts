@@ -79,6 +79,15 @@ const PROVIDERS: Record<string, ProviderConfig> = {
       provider: { only: DEEPSEEK_US_HOSTS, order: DEEPSEEK_US_HOSTS, zdr: true, data_collection: 'deny' },
     }),
   },
+  // Reads replies about the books before they are shown (lib/check). Another maker's model than the writer,
+  // at one of the same US hosts, on the same terms.
+  'gpt-oss-us': {
+    baseURL: 'https://openrouter.ai/api/v1',
+    apiKey: () => process.env.OPENROUTER_API_KEY!,
+    generationModel: 'openai/gpt-oss-120b',
+    classifyModel: 'openai/gpt-oss-120b',
+    extraBody: () => ({ provider: { only: ['baseten/fp4/us'], zdr: true, data_collection: 'deny' } }),
+  },
   gemini: {
     baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
     apiKey: () => process.env.GEMINI_API_KEY!,

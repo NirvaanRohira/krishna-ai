@@ -72,7 +72,7 @@ twice in a conversation.
 
 **Where verses come from: search by meaning.** The corpus (`krishna_corpus`) is 15,313 passages of bare
 Sanskrit, so searching it with someone's worries returned obscure lines. Kanha now searches a
-library of plain meanings in our own words (`data/scripture/*.txt`): 1,408 passages under 223 parent scenes.
+library of plain meanings in our own words (`data/scripture/*.txt`): 1,410 passages under 223 parent scenes.
 
 - **Covered verse by verse:** the Gita (all 700 verses), the Yoga Sutras and eight Upanishads.
   **The Bhagavatam** is covered chapter by chapter, plus about 60 well-known verses, not its 14,062 verses one by one.
@@ -96,6 +96,21 @@ Measured on 60 questions (`evals/search.json`): the right verse is first for 39 
   its verses: on 14 unseen questions the right verse came back for 14 instead of 12. The questions and right answers are ours, and were used to
 set the keyword weight, so expect somewhat less in real use.
 **Someone who knows these books should read the meanings** before launch; they are our wording.
+
+## Nothing about the books goes out unchecked (24 Dec 2026)
+
+A prompt can only ask a model to be careful. `lib/check/` decides:
+
+1. **Hold.** Ordinary sentences are shown as they come. From the first sentence that names the books, their people
+   or something "I" did (`claims.ts`), the reply waits. A question about the books waits from its first word.
+2. **Look up.** The library is searched for what the *reply* says, not only for the question.
+3. **Check.** Two models from different makers list each statement and name the library line that says it. One
+   objection is enough, and "backed" without a real line doesn't count (`verify.ts`).
+4. **Write again,** at most twice, with the objections and the right lines. An ordinary reply is told to finish without the books.
+5. **Otherwise "I am not certain"** (`settle.ts`). The same when no checker answers: it never lets a guess through.
+
+What still gets past: a mistake in the library itself (so someone who knows the books must read it), and a wrong
+statement both models wave through. A question that ends in "not certain" too often needs a line in the library.
 
 ## Decided in code, not left to the model
 

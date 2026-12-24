@@ -50,7 +50,8 @@ export async function POST(req: Request) {
   // The real chat doesn't ask a model here either.
   if (fixed !== undefined) return NextResponse.json({ fixed }, noStore)
 
-  const { kind, passages } = await passagesFor(await createServerSupabaseClient(), message, history)
-  const replies = await compareReplies(message, lang, passages, history, kind, only)
+  const supabase = await createServerSupabaseClient()
+  const { kind, passages } = await passagesFor(supabase, message, history)
+  const replies = await compareReplies(supabase, message, lang, passages, history, kind, only)
   return NextResponse.json({ replies, ...(only ? { kind, found: passages.map((p) => `${p.source} ${p.ref}`) } : {}) }, noStore)
 }

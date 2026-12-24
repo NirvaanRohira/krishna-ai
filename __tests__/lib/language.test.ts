@@ -25,6 +25,8 @@ describe('detectLanguage', () => {
 
   it('treats Sanskrit terms inside English as English', () => {
     expect(detectLanguage('What is dharma and karma in the Gita?')).toBe('en')
+    for (const m of ['Who was Karna?', 'Did Karna know his mother?', 'Was Karna the main hero?']) expect(detectLanguage(m), m).toBe('en')
+    expect(detectLanguage('mujhe kya karna chahiye')).toBe('hinglish')
   })
 })
 

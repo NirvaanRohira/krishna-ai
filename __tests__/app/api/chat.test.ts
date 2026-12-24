@@ -2,16 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/supabase-server', () => ({ createServerSupabaseClient: vi.fn() }))
 vi.mock('@/lib/session', () => ({ startSession: vi.fn(), saveExchange: vi.fn(), endSession: vi.fn(), resumeSession: vi.fn() }))
-vi.mock('@/lib/scripture/search', () => ({ passagesFor: vi.fn() }))
+vi.mock('@/lib/scripture/search', () => ({ passagesFor: vi.fn(), searchScripture: vi.fn(async () => ({ passages: [], byMeaning: true })), gitaVerses: vi.fn(async () => []) }))
 vi.mock('@/lib/guardrails/classifier', () => ({ classifyMessage: vi.fn() }))
 vi.mock('@/lib/memory/profileInjector', () => ({ loadAndInjectProfile: vi.fn() }))
-vi.mock('@/lib/llm', () => ({ generateTextStream: vi.fn(), errorCode: vi.fn() }))
+vi.mock('@/lib/llm', () => ({ generateTextStream: vi.fn(), errorCode: vi.fn(), askModel: vi.fn(), classify: vi.fn() }))
 
 import { after } from 'next/server'
 import { POST } from '@/app/api/chat/route'
 import { __resetRateLimitStore } from '@/lib/rateLimit'
 import { classifyMessage } from '@/lib/guardrails/classifier'
-import { errorCode, generateTextStream } from '@/lib/llm'
+import { askModel, classify, errorCode, generateTextStream } from '@/lib/llm'
 import { loadAndInjectProfile } from '@/lib/memory/profileInjector'
 import type { Passage } from '@/lib/scripture/passages'
 import { passagesFor } from '@/lib/scripture/search'
@@ -36,6 +36,9 @@ const post = (body: object) => POST(new Request('http://localhost/api/chat', { m
 const prompt = () => vi.mocked(generateTextStream).mock.lastCall![0]
 const saved = () => vi.mocked(saveExchange).mock.lastCall!
 
+const ALL_BACKED = '{"claims":[{"says":"x","by":1,"verdict":"backed","fix":""}],"answers":"yes","why":""}'
+const checker = (text: string) => vi.mocked(askModel).mockResolvedValue({ text, ms: 1, tokensIn: 1, tokensCached: 0, tokensOut: 1 })
+
 type Event = { t: string; v?: string; id?: string; src?: Record<string, unknown>[] }
 async function ask(body: string | object) {
   const res = await post(typeof body === 'string' ? { message: body } : body)
@@ -56,6 +59,8 @@ beforeEach(() => {
   vi.mocked(resumeSession).mockResolvedValue(null)
   vi.mocked(saveExchange).mockResolvedValue(undefined)
   vi.mocked(classifyMessage).mockResolvedValue('SAFE')
+  vi.mocked(classify).mockResolvedValue('[]')
+  checker(ALL_BACKED)
   vi.mocked(loadAndInjectProfile).mockResolvedValue('ENRICHED_SYSTEM_PROMPT')
   vi.mocked(passagesFor).mockResolvedValue({ kind: 'heart', passages: [PASSAGE] })
   vi.mocked(errorCode).mockReturnValue('internal')
@@ -236,5 +241,27 @@ describe('POST /api/chat: when the model fails', () => {
     const { raw } = await ask('I failed my exam')
     expect(raw).toContain('Something went wrong.')
     expect(raw).not.toContain('OpenRouter')
+  })
+})
+
+describe('POST /api/chat: what it says about the books', () => {
+  const WRONG = '{"claims":[{"says":"Arjuna never picked up his bow","by":0,"verdict":"missing","fix":""}],"answers":"yes","why":""}'
+
+  it('never sends or saves a claim the check stopped', async () => {
+    checker(WRONG)
+    writes('Eat something first. ', 'Arjuna never picked up his bow.')
+    const { raw, response } = await ask('I am tired of my job')
+    expect(raw).not.toContain('Arjuna')
+    expect(response).toContain('Eat something first.')
+    expect(JSON.stringify(saved())).not.toContain('Arjuna')
+  })
+
+  it('says it is not certain when no checker answers a question about the books', async () => {
+    vi.mocked(passagesFor).mockResolvedValue({ kind: 'texts', passages: [PASSAGE] })
+    vi.mocked(askModel).mockRejectedValue(new Error('down'))
+    writes('Karna was the eldest.')
+    const { response } = await ask('Who was Karna?')
+    expect(response).toMatch(/^I am not certain enough/)
+    expect(generateTextStream).toHaveBeenCalledTimes(1)
   })
 })
