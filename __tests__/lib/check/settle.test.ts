@@ -4,7 +4,7 @@ vi.mock('@/lib/llm', () => ({ askModel: vi.fn(), classify: vi.fn(), errorCode: (
 vi.mock('@/lib/scripture/search', () => ({ searchScripture: vi.fn(), gitaVerses: vi.fn() }))
 
 import { checkedReply, notCertain, type Turn } from '@/lib/check/settle'
-import { checkPrompt, parseCheck, verify } from '@/lib/check/verify'
+import { checkPrompt, parseCheck, pieces, verify } from '@/lib/check/verify'
 import { mentionsBooks } from '@/lib/check/claims'
 import { askModel, classify } from '@/lib/llm'
 import { gitaVerses, searchScripture } from '@/lib/scripture/search'
@@ -14,8 +14,15 @@ const passage = (ref: string, meaning: string): Passage => ({ source: 'bhagavad_
 const FOUND = passage('2.62', 'What the mind dwells on, it grows tied to.')
 const GATES = passage('16.21', 'Desire, anger and greed are the three gates to hell; give them up.')
 const answer = (o: object) => ({ text: JSON.stringify(o), ms: 1, tokensIn: 1, tokensCached: 0, tokensOut: 1 })
-const FINE = answer({ claims: [{ says: 'x', by: 1, verdict: 'backed', fix: '' }], answers: 'yes', why: '' })
-const BAD = answer({ claims: [{ says: 'the Gita never forbids anger', by: 4, verdict: 'against', fix: 'give up anger' }], answers: 'yes', why: '' })
+// A checker that passes every sentence, except those with one of these words in them.
+const checks = (no: Record<string, string> = {}, over: object = {}) => async (_p: string, _m: string, prompt: string) => {
+  const said = [...prompt.slice(prompt.indexOf('THE REPLY')).matchAll(/^\[(\d+)\] (.*)$/gm)]
+  return answer({ lines: said.map(([, n, text]) => {
+    const bad = Object.keys(no).find((w) => text.includes(w))
+    return bad ? { n: +n, verdict: 'against', by: [1], says: text, fix: no[bad] } : { n: +n, verdict: 'backed', by: [1] }
+  }), answers: 'yes', why: '', ...over })
+}
+const wrongAbout = (word: string, fix = 'give up anger') => checks({ [word]: fix })
 
 const write = vi.fn<(p: string) => Promise<string>>()
 const turn = (over: Partial<Turn> = {}): Turn => ({ supabase: {} as never, message: 'What about anger?', history: [], passages: [FOUND], opts: { kind: 'texts' }, write, ...over })
@@ -28,31 +35,45 @@ beforeEach(() => {
   vi.mocked(classify).mockResolvedValue('["The Gita never forbids anger"]')
   vi.mocked(searchScripture).mockResolvedValue({ passages: [GATES], byMeaning: true })
   vi.mocked(gitaVerses).mockResolvedValue([])
-  vi.mocked(askModel).mockResolvedValue(FINE)
+  vi.mocked(askModel).mockImplementation(checks())
 })
 
 describe('the check', () => {
   it('looks up what the reply itself says, not only the question', async () => {
     await verify({} as never, 'q', 'The Gita never forbids anger.', 'texts', [FOUND])
-    expect(vi.mocked(searchScripture).mock.calls[0][1]).toBe('The Gita never forbids anger')
+    expect(vi.mocked(searchScripture).mock.calls[0][1]).toBe('The Gita never forbids anger.')
     expect(vi.mocked(askModel).mock.calls[0][2]).toContain('gita 16.21: Desire, anger and greed')
   })
 
   it('asks two different models, and one objection is enough', async () => {
-    vi.mocked(askModel).mockImplementation(async (_p, model) => (model.includes('deepseek') ? BAD : FINE))
+    vi.mocked(askModel).mockImplementation((p, model, prompt) => (model.includes('deepseek') ? wrongAbout('never') : checks())(p, model, prompt))
     const v = await verify({} as never, 'q', 'The Gita never forbids anger.', 'texts', [FOUND])
     expect(new Set(vi.mocked(askModel).mock.calls.map((c) => c[1])).size).toBe(2)
-    expect(v).toMatchObject({ ok: false, checked: true })
+    expect(v).toMatchObject({ ok: false, checked: true, safe: '', proven: false })
     expect(v.problems[0]).toContain('give up anger')
   })
 
   it('does not take "backed" on trust, and treats a broken answer as no answer', () => {
-    const says = (by: unknown, verdict = 'backed') => JSON.stringify({ claims: [{ says: 'x', by, verdict }], answers: 'yes' })
-    expect(parseCheck(says(3), 5)).toEqual([])
-    for (const by of [0, 6, -1, 1.5, null, 'x']) expect(parseCheck(says(by), 5), String(by)).toHaveLength(1)
-    expect(parseCheck(says(3, 'probably'), 5)).toHaveLength(1)
-    expect(parseCheck(JSON.stringify({ claims: [], answers: 'no', why: 'softened' }), 5)![0]).toContain('softened')
-    for (const raw of ['', 'fine!', '{"claims":[', '{"answers":"yes"}', '{"claims":[],"answers":"maybe"}']) expect(parseCheck(raw, 5), raw).toBeNull()
+    const R = 'Arjuna sat down.'
+    const says = (by: unknown, verdict = 'backed') => JSON.stringify({ lines: [{ n: 1, by, verdict }], answers: 'yes' })
+    expect(parseCheck(says([3]), 5, R)!.wrong.size).toBe(0)
+    for (const by of [[], [0], [6], [3, 9], [1.5], null, 'x']) expect(parseCheck(says(by), 5, R)!.wrong.size, String(by)).toBe(1)
+    expect(parseCheck(says([3], 'probably'), 5, R)!.wrong.size).toBe(1)
+    for (const raw of ['', 'fine!', '{"lines":[', '{"answers":"yes"}', '{"lines":[],"answers":"maybe"}']) expect(parseCheck(raw, 5, R), raw).toBeNull()
+  })
+
+  it('stops a sentence about the books that the checker passed over, and a card it calls harmless', () => {
+    const some = parseCheck('{"lines":[{"n":1,"verdict":"none"}],"answers":"yes"}', 5, 'Eat first. Arjuna sat down. Go on.')!
+    expect([...some.wrong.keys()]).toEqual([1])
+    const card = parseCheck('{"lines":[{"n":1,"verdict":"none"},{"n":2,"verdict":"none"}],"answers":"yes"}', 5, 'Eat first.\n<page ref="gita 2.47" title="x"><teaching>y</teaching></page>')!
+    expect([...card.wrong.keys()]).toEqual([1])
+  })
+
+  it('cuts a reply into pieces and loses nothing', () => {
+    const r = 'He sat. "Why?" he asked.\n\nNo one knew.\n<page ref="gita 1.47" title="T"><teaching>A. B.</teaching></page>'
+    expect(pieces(r).join('')).toBe(r)
+    expect(pieces(`${r}\n<next>What did Karna do?|Ok</next>`).join('')).toBe(r)
+    expect(pieces(r)).toHaveLength(5)
   })
 
   it('knows the scenes the writer is allowed to tell', () => {
@@ -72,7 +93,7 @@ describe('checkedReply', () => {
   })
 
   it('writes it again with the reason and the right verse, and checks that too', async () => {
-    vi.mocked(askModel).mockResolvedValueOnce(BAD).mockResolvedValue(FINE)
+    vi.mocked(askModel).mockImplementation(wrongAbout('never'))
     write.mockResolvedValue('It asks you to give it up.')
     expect(await run(turn(), 'The Gita never forbids anger.')).toEqual(['It asks you to give it up.'])
     expect(write.mock.calls[0][0]).toContain('The library says: give up anger')
@@ -81,17 +102,17 @@ describe('checkedReply', () => {
   })
 
   it('says it is not certain when it stays wrong', async () => {
-    vi.mocked(askModel).mockResolvedValue(BAD)
+    vi.mocked(askModel).mockImplementation(wrongAbout('never'))
     write.mockResolvedValue('The Gita never forbids anger!')
     expect(await run(turn(), 'The Gita never forbids anger.')).toEqual([notCertain('What about anger?')])
     expect(write).toHaveBeenCalledTimes(2)
   })
 
   it('in an ordinary reply, finishes without the books, or stops where it was', async () => {
-    vi.mocked(askModel).mockResolvedValue(BAD)
+    vi.mocked(askModel).mockImplementation(wrongAbout('Arjuna'))
     write.mockResolvedValue('Call him tonight.')
     const parts = ['He owes you a real apology, and you are owed the truth. ', 'I told Arjuna the same.']
-    expect((await run(turn({ opts: { kind: 'heart' } }), ...parts)).at(-1)).toBe('Call him tonight.')
+    expect((await run(turn({ opts: { kind: 'heart' } }), ...parts)).join('')).toBe('He owes you a real apology, and you are owed the truth.\n\nCall him tonight.')
     write.mockResolvedValue('I told Arjuna the same.')
     expect((await run(turn({ opts: { kind: 'heart' } }), ...parts)).join('')).toBe('He owes you a real apology, and you are owed the truth.')
   })
@@ -99,9 +120,34 @@ describe('checkedReply', () => {
   it('never guesses when every checker is down or the rewrite fails', async () => {
     vi.mocked(askModel).mockRejectedValue(new Error('down'))
     expect(await run(turn(), 'Karna was the eldest.')).toEqual([notCertain('What about anger?')])
-    vi.mocked(askModel).mockResolvedValue(BAD)
+    vi.mocked(askModel).mockImplementation(wrongAbout('Karna'))
     write.mockRejectedValue(new Error('down'))
     expect(await run(turn(), 'Karna was the eldest.')).toEqual([notCertain('What about anger?')])
+  })
+
+  it('keeps what passed, and everything after the first wrong sentence goes', async () => {
+    vi.mocked(askModel).mockImplementation(wrongAbout('cow'))
+    const said = 'Karna lied to Parashurama to learn from him. Parashurama cursed him for that lie. He also killed a cow. That day never left him.\n<next>a|b</next>'
+    expect(await run(turn(), said)).toEqual(['Karna lied to Parashurama to learn from him. Parashurama cursed him for that lie.\n<next>a|b</next>'])
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  it('drops a card that does not fit and keeps the words', async () => {
+    vi.mocked(askModel).mockImplementation(wrongAbout('gita 1.1'))
+    expect(await run(turn(), 'The Gita asks you to give up anger.\n<page ref="gita 1.1" title="x"><teaching>y</teaching></page>')).toEqual(['The Gita asks you to give up anger.'])
+  })
+
+  it('does not settle for half when the answer dodges or softens', async () => {
+    vi.mocked(askModel).mockImplementation(checks({}, { answers: 'no', why: 'it asks you to give anger up' }))
+    write.mockResolvedValue('The Gita is wary of anger.')
+    expect(await run(turn(), 'The Gita is wary of anger.')).toEqual([notCertain('What about anger?')])
+    expect(write.mock.calls[0][0]).toContain('it asks you to give anger up')
+  })
+
+  it('waits from the first word when they bring up the books, names or no names', async () => {
+    vi.mocked(askModel).mockImplementation(wrongAbout('drunk'))
+    write.mockResolvedValue('Tell me why you ask.')
+    expect((await run(turn({ message: 'What happened to the Pandavas?', opts: { kind: 'heart' } }), 'They were all drunk. ', 'It ended badly.')).join('')).toBe('Tell me why you ask.')
   })
 
   it('says so in the language they wrote in, without claiming anything', () => {

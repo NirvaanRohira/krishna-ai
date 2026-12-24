@@ -20,6 +20,9 @@ export function mentionsBooks(text: string): boolean {
   return [NAMES, NAMES_HI, HIS_LIFE, HIS_LIFE_HI, HIS_LIFE_LATIN, LEAF, VERSE].some((re) => re.test(t))
 }
 
+/** The person's own message names the books or someone in them. */
+export const namesBooks = (message: string): boolean => NAMES.test(message) || NAMES_HI.test(message)
+
 const END = /[.!?।\n]["”’')\]]*(?=\s|<|$)/g
 
 /** The end of the last whole sentence in `text`, or 0. The very end counts only when nothing can follow. */

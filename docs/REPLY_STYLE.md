@@ -72,11 +72,11 @@ twice in a conversation.
 
 **Where verses come from: search by meaning.** The corpus (`krishna_corpus`) is 15,313 passages of bare
 Sanskrit, so searching it with someone's worries returned obscure lines. Kanha now searches a
-library of plain meanings in our own words (`data/scripture/*.txt`): 1,410 passages under 223 parent scenes.
+library of plain meanings in our own words (`data/scripture/*.txt`): 1,427 passages under 229 parent scenes.
 
 - **Covered verse by verse:** the Gita (all 700 verses), the Yoga Sutras and eight Upanishads.
   **The Bhagavatam** is covered chapter by chapter, plus about 60 well-known verses, not its 14,062 verses one by one.
-- **The Mahabharata outside the Gita** (`mahabharata.txt`, 30 short accounts people ask about: Karna, Bhishma, Abhimanyu, Draupadi) and
+- **The Mahabharata outside the Gita** (`mahabharata.txt`, 33 short accounts people ask about: Karna, Bhishma, Abhimanyu, Draupadi) and
   **what the books do and don't say** (`tradition.txt`: Radha, caste, meat, sayings that aren't the Gita's). They come from no
   single verse, so they feed Kanha's words and never appear on a leaf. A later or popular telling is marked as one.
   Left alone the model softens what the Gita asks ("it never says to stop feeling anger"), so `tradition.txt` also holds a checked
@@ -104,9 +104,11 @@ A prompt can only ask a model to be careful. `lib/check/` decides:
 1. **Hold.** Ordinary sentences are shown as they come. From the first sentence that names the books, their people
    or something "I" did (`claims.ts`), the reply waits. A question about the books waits from its first word.
 2. **Look up.** The library is searched for what the *reply* says, not only for the question.
-3. **Check.** Two models from different makers list each statement and name the library line that says it. One
-   objection is enough, and "backed" without a real line doesn't count (`verify.ts`).
-4. **Write again,** at most twice, with the objections and the right lines. An ordinary reply is told to finish without the books.
+3. **Check.** Two models from different makers judge every sentence against numbered library lines. One objection is
+   enough. "Backed" without a real line number, and a sentence about the books they passed over, both count as wrong (`verify.ts`).
+4. **Keep what passed.** If most of the reply passed, it ends before the first wrong sentence, because later ones lean on it.
+   Otherwise it is written again, at most twice, with the objections and the right lines. An ordinary reply is told to
+   finish without the books.
 5. **Otherwise "I am not certain"** (`settle.ts`). The same when no checker answers: it never lets a guess through.
 
 What still gets past: a mistake in the library itself (so someone who knows the books must read it), and a wrong

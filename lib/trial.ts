@@ -6,8 +6,8 @@ import { ReplyGate } from '@/lib/reply-gate'
 import type { Passage } from '@/lib/scripture/passages'
 import type { Kind } from '@/lib/scripture/understand'
 import { log } from '@/lib/log'
-import { release } from '@/lib/check/claims'
-import { settle } from '@/lib/check/settle'
+import { namesBooks, release } from '@/lib/check/claims'
+import { settle, type Turn } from '@/lib/check/settle'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 // A blind comparison of models writing the same Kanha reply (docs/REPLY_STYLE.md).
@@ -32,7 +32,7 @@ export const CONTESTANTS = {
 type Contestant = { provider: string; model: string; body: Record<string, unknown>; name: string; usd: { in: number; cached: number; out: number } }
 export type ContestantId = keyof typeof CONTESTANTS
 
-export type TrialReply = { id: ContestantId; name: string; text: string; ms: number; usd: number; error?: LLMErrorCode; checks?: { text: string; problems: string[]; checked: boolean }[] }
+export type TrialReply = { id: ContestantId; name: string; text: string; ms: number; usd: number; error?: LLMErrorCode; checks?: Parameters<NonNullable<Turn['note']>>[0][] }
 
 /** Closed unless a long key and a future end date are both configured, and the key matches. */
 export function trialOpen(given: string | null, now = Date.now()): boolean {
@@ -88,7 +88,7 @@ export async function compareReplies(supabase: SupabaseClient, message: string, 
       // side shows their own words, which is the point of comparing.
       if (only) {
         const started = Date.now()
-        const { free, rest, holding } = kind === 'texts' ? { free: '', rest: draft, holding: true } : release(draft, true)
+        const { free, rest, holding } = kind === 'texts' || namesBooks(message) ? { free: '', rest: draft, holding: true } : release(draft, true)
         const write = async (p: string) => clean((await askPatiently(CONTESTANTS[id], p)).text)
         gate.push(free + (holding ? await settle({ supabase, message, history, passages, opts: { kind }, write, note: (step) => checks.push(step) }, free, rest) : rest))
         r.ms += Date.now() - started

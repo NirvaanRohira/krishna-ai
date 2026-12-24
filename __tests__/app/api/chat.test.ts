@@ -36,7 +36,8 @@ const post = (body: object) => POST(new Request('http://localhost/api/chat', { m
 const prompt = () => vi.mocked(generateTextStream).mock.lastCall![0]
 const saved = () => vi.mocked(saveExchange).mock.lastCall!
 
-const ALL_BACKED = '{"claims":[{"says":"x","by":1,"verdict":"backed","fix":""}],"answers":"yes","why":""}'
+const verdicts = (verdict: string) => JSON.stringify({ lines: [1, 2, 3, 4, 5].map((n) => ({ n, verdict, by: [1] })), answers: 'yes' })
+const ALL_BACKED = verdicts('backed')
 const checker = (text: string) => vi.mocked(askModel).mockResolvedValue({ text, ms: 1, tokensIn: 1, tokensCached: 0, tokensOut: 1 })
 
 type Event = { t: string; v?: string; id?: string; src?: Record<string, unknown>[] }
@@ -245,7 +246,7 @@ describe('POST /api/chat: when the model fails', () => {
 })
 
 describe('POST /api/chat: what it says about the books', () => {
-  const WRONG = '{"claims":[{"says":"Arjuna never picked up his bow","by":0,"verdict":"missing","fix":""}],"answers":"yes","why":""}'
+  const WRONG = verdicts('missing')
 
   it('never sends or saves a claim the check stopped', async () => {
     checker(WRONG)

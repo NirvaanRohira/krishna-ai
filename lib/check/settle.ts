@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { mentionsBooks, release } from '@/lib/check/claims'
-import { verify, type Spend, type Verdict } from '@/lib/check/verify'
+import { mentionsBooks, namesBooks, release } from '@/lib/check/claims'
+import { verify, type Seen, type Spend, type Verdict } from '@/lib/check/verify'
 import { detectLanguage } from '@/lib/language'
 import { log } from '@/lib/log'
 import { buildPrompt, type PromptOptions } from '@/lib/prompts/chat'
@@ -22,10 +22,12 @@ export type Turn = {
   write: (prompt: string) => Promise<string>
   spent?: Spend
   /** What happened, for the accuracy test. */
-  note?: (step: { text: string; problems: string[]; checked: boolean }) => void
+  note?: (step: { text: string; problems: string[]; checked: boolean; by: Parameters<Seen>[0][] }) => void
 }
 
 const TRIES = 2 // rewrites after the first draft
+const MOST_OF_IT = 0.6 // enough of the first draft passed: show that much and don't write it again
+const LAST_START_MS = 20_000 // no new draft after this long: the person is waiting
 
 /** Said when an answer can't be stood behind. Written by us, so it needs no check. */
 export function notCertain(message: string): string {
@@ -58,15 +60,25 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
   const before = history.findLast((m) => m.role === 'user')?.content
   const question = before ? `(before that: ${before.slice(0, 400)})\n${message}` : message
   const kind = opts.kind ?? 'heart'
+  const done = (text: string, tries: number, how: string) => { log.info('check', 'settled', { kind, tries, how, ms: Date.now() - started }); return text }
   let draft = held
   for (let i = 0; i <= TRIES; i++) {
     // The second attempt at an ordinary reply is told to leave the books alone. If it did, there is nothing to check.
-    if (i > 0 && kind !== 'texts' && !mentionsBooks(draft)) { log.info('check', 'settled', { kind, tries: i, how: 'without the books', ms: Date.now() - started }); return draft }
-    const verdict = await verify(supabase, question, sent + draft, kind, passages, spent)
-    turn.note?.({ text: draft, problems: verdict.problems, checked: verdict.checked })
-    if (verdict.ok) { log.info('check', 'settled', { kind, tries: i, how: 'checked', ms: Date.now() - started }); return draft }
+    if (i > 0 && kind !== 'texts' && !mentionsBooks(draft)) return done(draft, i, 'without the books')
+    const by: Parameters<Seen>[0][] = []
+    const verdict = await verify(supabase, question, sent + draft, kind, passages, spent, (x) => by.push(x))
+    turn.note?.({ text: draft, problems: verdict.problems, checked: verdict.checked, by })
+    if (verdict.ok) return done(draft, i, 'checked')
+
+    // What passed, up to the first sentence that didn't: later sentences lean on it ("he", "that day").
+    const last = i === TRIES || Date.now() - started > LAST_START_MS
+    const safe = verdict.safe.slice(sent.length).trimEnd()
+    const next = draft.match(/<next>[\s\S]*$/i)?.[0] ?? ''
+    const good = kind === 'texts' && verdict.answers && verdict.proven && safe !== ''
+    if (good && (verdict.onlyCard || last || verdict.safe.length >= MOST_OF_IT * (sent + draft).replace(/<next>[\s\S]*$|<page[\s\S]*<\/page>/gi, '').length)) return done(`${safe}${next && `\n${next}`}`, i, 'cut short')
+
     // With no checker answering, another draft about the books could not be checked either.
-    if (i === TRIES || (!verdict.checked && kind === 'texts')) break
+    if (last || (!verdict.checked && kind === 'texts')) break
     try {
       draft = (await turn.write(again(turn, sent, draft, verdict))).trim()
     } catch (err) {
@@ -74,6 +86,8 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
       break
     }
     if (!draft) break
+    // It follows on from what they have already read.
+    if (sent && !/\s$/.test(sent)) draft = `\n\n${draft}`
   }
   log.warn('check', 'not certain', { kind, ms: Date.now() - started })
   // Something plain was already said: better to stop there than to add a guess.
@@ -84,8 +98,8 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
 export async function* checkedReply(turn: Turn, stream: AsyncIterable<string>): AsyncGenerator<string> {
   let sent = ''
   let waiting = ''
-  // A question about the books is about the books from its first word.
-  let holding = turn.opts.kind === 'texts'
+  // When they bring up the books, he answers about them from his first word, often without a name in it.
+  let holding = turn.opts.kind === 'texts' || namesBooks(turn.message)
   for await (const chunk of stream) {
     waiting += chunk
     if (holding) continue

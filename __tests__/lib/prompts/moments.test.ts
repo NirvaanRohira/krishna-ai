@@ -99,12 +99,13 @@ describe('stories in his voice', () => {
     const ask = 'What did Krishna offer Karna?'
     const note = replyNote([], ask, false, true, 'texts')
     expect(note).toMatch(/Answer exactly what they asked, in your first sentence/)
-    expect(note).toMatch(/Never make up a quote/)
+    expect(note).toMatch(/leave it out: no added detail, reason, feeling, number, name or quote/)
+    expect(note).toMatch(/must stand in what was found above, or in your list of moments/)
     expect(note).toMatch(/say so plainly first and do not soften it/)
     expect(note).toMatch(/is a checked answer/)
-    expect(note).toMatch(/never tell them something is not in the books/)
+    expect(note).toMatch(/Do not say the books are silent on something/)
     expect(note).not.toMatch(/small concrete question/)
-    expect(replyNote([], ask, true, true, 'texts')).toMatch(/Spoken reply[\s\S]*Never make up a quote[\s\S]*No <page>/)
+    expect(replyNote([], ask, true, true, 'texts')).toMatch(/Spoken reply[\s\S]*leave it out: no added detail, reason, feeling, number, name or quote[\s\S]*No <page>/)
     expect(buildPrompt([], [], ask, undefined, { kind: 'texts' })).toContain('They are asking about the books')
     // And a life question may not be filled in with things they never said.
     expect(replyNote([], 'Will I get the job?')).toMatch(/Use only what this seeker told you/)

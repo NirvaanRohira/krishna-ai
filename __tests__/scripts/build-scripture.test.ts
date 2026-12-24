@@ -9,5 +9,5 @@ it('the reload file fills the search tables, and can be run again', async () => 
   await db.exec(sql)
   await db.exec(sql)
   const { rows } = await db.query('select (select count(*)::int from scripture_sections) sections, (select count(*)::int from scripture_passages where embedding is not null) passages')
-  expect(rows).toEqual([{ sections: 223, passages: 1410 }])
+  expect(rows).toEqual([{ sections: 229, passages: 1427 }])
 }, 60_000)
