@@ -14,6 +14,15 @@ describe('detectLanguage', () => {
     expect(detectLanguage(text)).toBe(lang)
   })
 
+  it('knows everyday Hinglish, however short, and does not see it in English', () => {
+    for (const m of ['hum saath nahi rahe, 4 saal baad', 'Kal se gym pakka. Is baar sach mein.', 'kya karun', 'yaar thak gaya', 'office ka kaam zyada hai', 'maa se baat nahi hoti']) {
+      expect(detectLanguage(m), m).toBe('hinglish')
+    }
+    for (const m of ['my main problem is my boss', 'hello there', 'My dost Rahul stopped talking to me last year', 'thank you', 'I am so tired', 'main character energy', 'What does the Gita say about karma?']) {
+      expect(detectLanguage(m), m).toBe('en')
+    }
+  })
+
   it('treats Sanskrit terms inside English as English', () => {
     expect(detectLanguage('What is dharma and karma in the Gita?')).toBe('en')
   })
