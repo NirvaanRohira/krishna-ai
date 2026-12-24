@@ -72,11 +72,11 @@ twice in a conversation.
 
 **Where verses come from: search by meaning.** The corpus (`krishna_corpus`) is 15,313 passages of bare
 Sanskrit, so searching it with someone's worries returned obscure lines. Kanha now searches a
-library of plain meanings in our own words (`data/scripture/*.txt`): 1,427 passages under 229 parent scenes.
+library of plain meanings in our own words (`data/scripture/*.txt`): 1,450 passages under 236 parent scenes.
 
 - **Covered verse by verse:** the Gita (all 700 verses), the Yoga Sutras and eight Upanishads.
   **The Bhagavatam** is covered chapter by chapter, plus about 60 well-known verses, not its 14,062 verses one by one.
-- **The Mahabharata outside the Gita** (`mahabharata.txt`, 33 short accounts people ask about: Karna, Bhishma, Abhimanyu, Draupadi) and
+- **The Mahabharata outside the Gita** (`mahabharata.txt`, 39 short accounts people ask about: Karna, Bhishma, Abhimanyu, Draupadi) and
   **what the books do and don't say** (`tradition.txt`: Radha, caste, meat, sayings that aren't the Gita's). They come from no
   single verse, so they feed Kanha's words and never appear on a leaf. A later or popular telling is marked as one.
   Left alone the model softens what the Gita asks ("it never says to stop feeling anger"), so `tradition.txt` also holds a checked

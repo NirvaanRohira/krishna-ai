@@ -74,6 +74,7 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
     const last = i === TRIES || Date.now() - started > LAST_START_MS
     const safe = verdict.safe.slice(sent.length).trimEnd()
     const next = draft.match(/<next>[\s\S]*$/i)?.[0] ?? ''
+    // One checker finding a true answer thin is no reason to refuse it.
     const good = kind === 'texts' && verdict.answers && verdict.proven && safe !== ''
     if (good && (verdict.onlyCard || last || verdict.safe.length >= MOST_OF_IT * (sent + draft).replace(/<next>[\s\S]*$|<page[\s\S]*<\/page>/gi, '').length)) return done(`${safe}${next && `\n${next}`}`, i, 'cut short')
 

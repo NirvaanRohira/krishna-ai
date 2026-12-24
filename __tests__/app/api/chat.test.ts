@@ -36,7 +36,7 @@ const post = (body: object) => POST(new Request('http://localhost/api/chat', { m
 const prompt = () => vi.mocked(generateTextStream).mock.lastCall![0]
 const saved = () => vi.mocked(saveExchange).mock.lastCall!
 
-const verdicts = (verdict: string) => JSON.stringify({ lines: [1, 2, 3, 4, 5].map((n) => ({ n, verdict, by: [1] })), answers: 'yes' })
+const verdicts = (verdict: string) => JSON.stringify({ lines: [1, 2, 3, 4, 5].map((n) => ({ n, verdict, by: [1] })), answers: 'yes', softens: 'no' })
 const ALL_BACKED = verdicts('backed')
 const checker = (text: string) => vi.mocked(askModel).mockResolvedValue({ text, ms: 1, tokensIn: 1, tokensCached: 0, tokensOut: 1 })
 

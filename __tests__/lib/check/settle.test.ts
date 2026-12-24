@@ -20,7 +20,7 @@ const checks = (no: Record<string, string> = {}, over: object = {}) => async (_p
   return answer({ lines: said.map(([, n, text]) => {
     const bad = Object.keys(no).find((w) => text.includes(w))
     return bad ? { n: +n, verdict: 'against', by: [1], says: text, fix: no[bad] } : { n: +n, verdict: 'backed', by: [1] }
-  }), answers: 'yes', why: '', ...over })
+  }), answers: 'yes', softens: 'no', why: '', ...over })
 }
 const wrongAbout = (word: string, fix = 'give up anger') => checks({ [word]: fix })
 
@@ -55,17 +55,17 @@ describe('the check', () => {
 
   it('does not take "backed" on trust, and treats a broken answer as no answer', () => {
     const R = 'Arjuna sat down.'
-    const says = (by: unknown, verdict = 'backed') => JSON.stringify({ lines: [{ n: 1, by, verdict }], answers: 'yes' })
+    const says = (by: unknown, verdict = 'backed') => JSON.stringify({ lines: [{ n: 1, by, verdict }], answers: 'yes', softens: 'no' })
     expect(parseCheck(says([3]), 5, R)!.wrong.size).toBe(0)
     for (const by of [[], [0], [6], [3, 9], [1.5], null, 'x']) expect(parseCheck(says(by), 5, R)!.wrong.size, String(by)).toBe(1)
     expect(parseCheck(says([3], 'probably'), 5, R)!.wrong.size).toBe(1)
-    for (const raw of ['', 'fine!', '{"lines":[', '{"answers":"yes"}', '{"lines":[],"answers":"maybe"}']) expect(parseCheck(raw, 5, R), raw).toBeNull()
+    for (const raw of ['', 'fine!', '{"lines":[', '{"answers":"yes"}', '{"lines":[],"answers":"maybe","softens":"no"}', '{"lines":[],"answers":"yes"}']) expect(parseCheck(raw, 5, R), raw).toBeNull()
   })
 
   it('stops a sentence about the books that the checker passed over, and a card it calls harmless', () => {
-    const some = parseCheck('{"lines":[{"n":1,"verdict":"none"}],"answers":"yes"}', 5, 'Eat first. Arjuna sat down. Go on.')!
+    const some = parseCheck('{"lines":[{"n":1,"verdict":"none"}],"answers":"yes","softens":"no"}', 5, 'Eat first. Arjuna sat down. Go on.')!
     expect([...some.wrong.keys()]).toEqual([1])
-    const card = parseCheck('{"lines":[{"n":1,"verdict":"none"},{"n":2,"verdict":"none"}],"answers":"yes"}', 5, 'Eat first.\n<page ref="gita 2.47" title="x"><teaching>y</teaching></page>')!
+    const card = parseCheck('{"lines":[{"n":1,"verdict":"none"},{"n":2,"verdict":"none"}],"answers":"yes","softens":"no"}', 5, 'Eat first.\n<page ref="gita 2.47" title="x"><teaching>y</teaching></page>')!
     expect([...card.wrong.keys()]).toEqual([1])
   })
 
@@ -137,11 +137,19 @@ describe('checkedReply', () => {
     expect(await run(turn(), 'The Gita asks you to give up anger.\n<page ref="gita 1.1" title="x"><teaching>y</teaching></page>')).toEqual(['The Gita asks you to give up anger.'])
   })
 
-  it('does not settle for half when the answer dodges or softens', async () => {
-    vi.mocked(askModel).mockImplementation(checks({}, { answers: 'no', why: 'it asks you to give anger up' }))
+  it('does not settle for half when the answer softens what the books say', async () => {
+    vi.mocked(askModel).mockImplementation(checks({}, { softens: 'yes', why: 'it asks you to give anger up' }))
     write.mockResolvedValue('The Gita is wary of anger.')
     expect(await run(turn(), 'The Gita is wary of anger.')).toEqual([notCertain('What about anger?')])
     expect(write.mock.calls[0][0]).toContain('it asks you to give anger up')
+  })
+
+  it('shows a true answer that one checker finds thin, and not one that both do', async () => {
+    vi.mocked(askModel).mockImplementation((p, model, prompt) => checks({}, model.includes('deepseek') ? {} : { answers: 'no' })(p, model, prompt))
+    expect(await run(turn(), 'The Gita asks you to give up anger.')).toEqual(['The Gita asks you to give up anger.'])
+    vi.mocked(askModel).mockImplementation(checks({}, { answers: 'no' }))
+    write.mockResolvedValue('The Gita asks you to give up anger.')
+    expect(await run(turn(), 'The Gita asks you to give up anger.')).toEqual([notCertain('What about anger?')])
   })
 
   it('waits from the first word when they bring up the books, names or no names', async () => {
