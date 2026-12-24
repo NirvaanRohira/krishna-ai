@@ -31,6 +31,7 @@ describe('moments handled in code, not left to the model', () => {
     expect(harm).toMatch(/Never suggest adjusting/)
     const grief = replyNote([], 'My father died last week')
     expect(grief).toMatch(/Do not say where the dead are/)
+    expect(grief).toMatch(/you do not know whether they were there/)
     for (const n of [harm, grief]) expect(n).toMatch(/No verse leaf, no <next>/)
     expect(buildPrompt([], [], 'My husband hits me')).toContain('not their karma')
   })
