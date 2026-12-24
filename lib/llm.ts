@@ -88,6 +88,21 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     classifyModel: 'openai/gpt-oss-120b',
     extraBody: () => ({ provider: { only: ['baseten/fp4/us'], zdr: true, data_collection: 'deny' } }),
   },
+  // The same model on Cerebras chips, several times faster. A US company; it too keeps nothing here.
+  'gpt-oss-fast': {
+    baseURL: 'https://openrouter.ai/api/v1',
+    apiKey: () => process.env.OPENROUTER_API_KEY!,
+    generationModel: 'openai/gpt-oss-120b',
+    classifyModel: 'openai/gpt-oss-120b',
+    extraBody: () => ({ provider: { only: ['cerebras/fp16'], zdr: true, data_collection: 'deny' } }),
+  },
+  // Only for racing models on made-up messages (lib/trial.ts): the host is named with each model.
+  race: {
+    baseURL: 'https://openrouter.ai/api/v1',
+    apiKey: () => process.env.OPENROUTER_API_KEY!,
+    generationModel: 'openai/gpt-oss-120b',
+    classifyModel: 'openai/gpt-oss-120b',
+  },
   gemini: {
     baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
     apiKey: () => process.env.GEMINI_API_KEY!,

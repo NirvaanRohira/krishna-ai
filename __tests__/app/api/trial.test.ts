@@ -152,4 +152,15 @@ describe('/api/trial', () => {
     for (let i = 0; i < 36; i++) await post({ message: 'hi' })
     expect((await post({ message: 'hi' })).status).toBe(429)
   })
+
+  it('races the fast models on one prompt, each at a named host that keeps nothing', async () => {
+    askModel.mockRejectedValueOnce(new Error('down'))
+    const { race, safetyMs, findMs } = await (await post({ message: 'My brother insulted my wife', race: true })).json()
+    expect(race).toHaveLength(6)
+    expect(race[0]).toMatchObject({ error: 'ai_model', text: '' })
+    expect(race[1]).toMatchObject({ ms: 900, text: expect.stringContaining('Say it to him') })
+    expect([typeof safetyMs, typeof findMs]).toEqual(['number', 'number'])
+    expect(new Set(askModel.mock.calls.map((c) => c[2])).size).toBe(1)
+    for (const c of askModel.mock.calls.filter((x) => x[0] === 'race')) expect(c[4].provider).toMatchObject({ zdr: true, data_collection: 'deny' })
+  })
 })

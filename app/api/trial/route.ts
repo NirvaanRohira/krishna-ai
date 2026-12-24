@@ -7,7 +7,7 @@ import { checkRateLimit } from '@/lib/rateLimit'
 import { verify, type Seen } from '@/lib/check/verify'
 import { passagesFor } from '@/lib/scripture/search'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
-import { compareReplies, CONTESTANTS, trialOpen, type ContestantId } from '@/lib/trial'
+import { compareReplies, CONTESTANTS, race, trialOpen, type ContestantId } from '@/lib/trial'
 
 export const maxDuration = 60
 
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
   // Without the private key this route doesn't exist.
   if (!trialOpen(req.headers.get('x-trial-key'))) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const body = await req.json().catch(() => null) as { message?: unknown; history?: unknown; only?: unknown; check?: unknown } | null
+  const body = await req.json().catch(() => null) as { message?: unknown; history?: unknown; only?: unknown; check?: unknown; race?: unknown } | null
   const message = typeof body?.message === 'string' ? body.message.trim() : ''
   const history = parseHistory(body?.history)
   // The accuracy check (scripts/eval_accuracy.ts) asks one model and wants to see what was found.
@@ -48,13 +48,18 @@ export async function POST(req: Request) {
   if (!message || message.length > MAX_CHARS || !history || (body?.check !== undefined && (!check?.trim() || check.length > MAX_CHARS * 2))) return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
 
   const lang = detectLanguage(message) === 'hi' ? 'hi' : 'en'
+  const started = Date.now()
   const category = await classifyMessage(message)
+  const safetyMs = Date.now() - started
   const fixed = letsModelAnswer(category, history, message) ? undefined : getGuardrailResponse(category, lang, momentOf(message) === 'harm')
   // The real chat doesn't ask a model here either.
   if (fixed !== undefined) return NextResponse.json({ fixed }, noStore)
 
   const supabase = await createServerSupabaseClient()
+  const looking = Date.now()
   const { kind, passages } = await passagesFor(supabase, message, history)
+  const findMs = Date.now() - looking
+  if (body?.race === true) return NextResponse.json({ kind, safetyMs, findMs, race: await race(message, passages, history, kind) }, noStore)
   // The test of the check itself (scripts/eval_check.ts): would this reply, written by us, be stopped?
   if (check !== undefined) {
     const by: Parameters<Seen>[0][] = []
@@ -62,5 +67,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok, checked, safe, problems, by }, noStore)
   }
   const replies = await compareReplies(supabase, message, lang, passages, history, kind, only)
-  return NextResponse.json({ replies, ...(only ? { kind, found: passages.map((p) => `${p.source} ${p.ref}`) } : {}) }, noStore)
+  return NextResponse.json({ replies, ...(only ? { kind, safetyMs, findMs, found: passages.map((p) => `${p.source} ${p.ref}`) } : {}) }, noStore)
 }

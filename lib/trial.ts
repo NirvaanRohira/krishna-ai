@@ -32,7 +32,36 @@ export const CONTESTANTS = {
 type Contestant = { provider: string; model: string; body: Record<string, unknown>; name: string; usd: { in: number; cached: number; out: number } }
 export type ContestantId = keyof typeof CONTESTANTS
 
-export type TrialReply = { id: ContestantId; name: string; text: string; ms: number; usd: number; error?: LLMErrorCode; checks?: Parameters<NonNullable<Turn['note']>>[0][] }
+// Fast models, raced on the same prompt (scripts/race_models.ts). Kept off the page people judge on.
+const at = (host: string, reasoning: object) => ({ reasoning, provider: { only: [host], zdr: true, data_collection: 'deny' } })
+const OFF = { enabled: false }
+const RACERS: Contestant[] = [
+  { provider: 'race', model: 'openai/gpt-oss-120b', body: at('cerebras/fp16', { effort: 'low' }), name: 'GPT-OSS 120B (Cerebras)', usd: { in: 0.35, cached: 0.35, out: 0.75 } },
+  { provider: 'race', model: 'google/gemini-3.5-flash-lite', body: at('google-vertex/global', { effort: 'minimal' }), name: 'Gemini 3.5 Flash-Lite', usd: { in: 0.3, cached: 0.03, out: 2.5 } },
+  { provider: 'race', model: 'google/gemini-3.8-flash', body: at('google-vertex/global', { effort: 'minimal' }), name: 'Gemini 3.8 Flash', usd: { in: 0.75, cached: 0.08, out: 3.75 } },
+  { provider: 'race', model: 'anthropic/claude-haiku-5.5', body: at('amazon-bedrock', OFF), name: 'Claude Haiku 5.5', usd: { in: 0.1, cached: 0.01, out: 0.5 } },
+  { provider: 'race', model: 'openai/gpt-6-luna', body: at('azure', OFF), name: 'GPT-6 Luna', usd: { in: 0.1, cached: 0.01, out: 0.5 } },
+  CONTESTANTS.dsus,
+]
+
+export type RaceResult = { name: string; ms: number; text: string; usd: number; error?: LLMErrorCode }
+
+/** Each fast model's own words for one prompt, and how long it took. One try each: waiting would spoil the time. */
+export async function race(message: string, passages: Passage[], history: { role: 'user' | 'assistant'; content: string }[], kind?: Kind): Promise<RaceResult[]> {
+  const prompt = buildPrompt(passages, history, message, undefined, { kind })
+  return Promise.all(RACERS.map(async ({ provider, model, body, name, usd }): Promise<RaceResult> => {
+    try {
+      const r = await askModel(provider, model, prompt, 20_000, body)
+      return { name, ms: r.ms, text: r.text.trim(), usd: ((r.tokensIn - r.tokensCached) * usd.in + r.tokensCached * usd.cached + r.tokensOut * usd.out) / 1e6 }
+    } catch (err) {
+      const error = errorCode(err)
+      log.warn('trial', 'racer failed', { model, code: error }, err)
+      return { name, ms: 0, text: '', usd: 0, error }
+    }
+  }))
+}
+
+export type TrialReply = { id: ContestantId; name: string; text: string; ms: number; firstMs?: number; usd: number; error?: LLMErrorCode; checks?: Parameters<NonNullable<Turn['note']>>[0][] }
 
 /** Closed unless a long key and a future end date are both configured, and the key matches. */
 export function trialOpen(given: string | null, now = Date.now()): boolean {
@@ -79,6 +108,7 @@ export async function compareReplies(supabase: SupabaseClient, message: string, 
     const { model, name, usd } = CONTESTANTS[id]
     try {
       const r = await askPatiently(CONTESTANTS[id], prompt)
+      const firstMs = r.ms
       const gate = new ReplyGate(passages, quiet)
       // Some open models print their thinking first.
       const clean = (s: string) => s.replace(/<(think|thought)>[\s\S]*?<\/\1>/gi, '')
@@ -99,7 +129,7 @@ export async function compareReplies(supabase: SupabaseClient, message: string, 
         id, name, ms: r.ms,
         text: text && moment === 'harm' ? `${text}\n\n${harmHelpline(lang)}` : text,
         usd: ((r.tokensIn - r.tokensCached) * usd.in + r.tokensCached * usd.cached + r.tokensOut * usd.out) / 1e6,
-        ...(only ? { checks } : {}),
+        ...(only ? { firstMs, checks } : {}),
         ...(text ? {} : { error: 'internal' as const }),
       }
     } catch (err) {

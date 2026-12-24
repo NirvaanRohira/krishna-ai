@@ -28,6 +28,8 @@ export type Verdict = {
   checked: boolean
   /** What the library says about it: for the second attempt. */
   evidence: Passage[]
+  /** How long looking things up took. */
+  lookMs: number
 }
 
 const ONE_CHECK_MS = 18_000 // for all of one checker's models together
@@ -175,11 +177,11 @@ export function parseCheck(raw: string, library: string[], reply: string): Readi
 /** One checker: its models in turn, until one gives a usable answer. */
 async function oneCheck(models: ReturnType<typeof checkers>[number], prompt: string, library: string[], reply: string, spent: Spend, seen: Seen): Promise<Reading | null> {
   const until = Date.now() + ONE_CHECK_MS
-  for (const { provider, model, body } of models) {
+  for (const { provider, model, body, hurryMs } of models) {
     const left = until - Date.now()
     if (left < 2_000) break
     try {
-      const r = await askModel(provider, model, prompt, Math.min(CHECK_TIMEOUT_MS, left), body)
+      const r = await askModel(provider, model, prompt, Math.min(hurryMs ?? CHECK_TIMEOUT_MS, left), body)
       spent(prompt.length, r.text)
       const reading = parseCheck(r.text, library, reply)
       seen({ model, ms: r.ms, problems: reading ? [...reading.wrong.values(), ...(reading.dodges || reading.softens ? [`${reading.softens ? 'Softens' : 'Dodges'}: ${reading.why}`] : [])] : ['unusable answer'] })
@@ -201,7 +203,9 @@ export type Seen = (by: { model: string; ms: number; problems: string[] }) => vo
  * Nothing passes unless both answered: on one checker's word alone, a false line once got through.
  */
 export async function verify(supabase: SupabaseClient, question: string, reply: string, kind: Kind, found: Passage[], spent: Spend = () => {}, seen: Seen = () => {}): Promise<Verdict> {
+  const started = Date.now()
   const evidence = await evidenceFor(supabase, reply, found)
+  const lookMs = Date.now() - started
   const { prompt, library } = checkPrompt(question, reply, kind, evidence)
   const asked = checkers()
   const readings = (await Promise.all(asked.map((m) => oneCheck(m, prompt, library, reply, spent, seen)))).filter((r) => r !== null)
@@ -219,5 +223,6 @@ export async function verify(supabase: SupabaseClient, question: string, reply: 
     onlyCard: wrong.length === 1 && isCard(all[wrong[0]]),
     answers: !readings.some((r) => r.softens) && readings.some((r) => !r.dodges),
     evidence,
+    lookMs,
   }
 }

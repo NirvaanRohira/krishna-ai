@@ -187,7 +187,7 @@ showed on 23 Dec 2026, read by one reviewer, so treat it as a first look and not
 DeepSeek's own service stores data in China and may train on it, so people's messages must not go there; only
 the private trial uses it, and only until the key is set. People's messages go through OpenRouter to the US-only
 services of Fireworks, Baseten or Together, with storage refused on every request (`deepseek-us` in
-`lib/llm.ts`). The hosts are named in the privacy notice: change both together.
+`lib/llm.ts`). One of the two checkers runs on Cerebras, on the same terms (`gpt-oss-fast`). The hosts are named in the privacy notice: change both together.
 
 ## Is it accurate?
 

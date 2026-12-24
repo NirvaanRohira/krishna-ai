@@ -70,6 +70,17 @@ describe('DeepSeek writes replies only from US hosts that keep nothing', () => {
     vi.stubEnv('OPENROUTER_API_KEY', 'x')
     await everythingAPersonCanTrigger()
     expect(asked.filter((u) => u.includes('api.deepseek.com'))).toEqual([])
+    const [{ checkers }, { askModel }] = await Promise.all([import('@/lib/router'), import('@/lib/llm')])
+    const before = sent.length
+    for (const { provider, model, body } of checkers().flat()) await askModel(provider, model, 'x', 5_000, body).catch(() => {})
+    const checks = sent.splice(before)
+    expect(checks.length).toBeGreaterThan(4)
+    for (const { url, body } of checks.filter((r) => !r.url.includes('api.groq.com'))) {
+      expect(url).toContain('openrouter.ai')
+      const { provider } = body as { provider: { only: string[] } }
+      expect(provider).toMatchObject({ zdr: true, data_collection: 'deny' })
+      for (const host of provider.only) expect(['fireworks/us', 'baseten/us', 'together/us', 'baseten/fp4/us', 'cerebras/fp16']).toContain(host)
+    }
     const calls = sent.filter((r) => r.url.includes('openrouter.ai'))
     expect(calls.length).toBeGreaterThan(0)
     const hosts = ['fireworks/us', 'baseten/us', 'together/us']
@@ -78,6 +89,6 @@ describe('DeepSeek writes replies only from US hosts that keep nothing', () => {
     }
     // The notice people read has to name everyone who receives their words.
     const notice = readFileSync('app/privacy/page.tsx', 'utf8')
-    for (const name of ['Groq', 'OpenRouter', 'Fireworks', 'Baseten', 'Together']) expect(notice).toContain(name)
+    for (const name of ['Groq', 'OpenRouter', 'Fireworks', 'Baseten', 'Together', 'Cerebras']) expect(notice).toContain(name)
   })
 })

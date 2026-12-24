@@ -22,7 +22,7 @@ export type Turn = {
   write: (prompt: string) => Promise<string>
   spent?: Spend
   /** What happened, for the accuracy test. */
-  note?: (step: { text: string; problems: string[]; checked: boolean; by: Parameters<Seen>[0][] }) => void
+  note?: (step: { text: string; problems: string[]; checked: boolean; writeMs: number; lookMs: number; by: Parameters<Seen>[0][] }) => void
 }
 
 const TRIES = 2 // rewrites after the first draft
@@ -66,12 +66,13 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
   const kind = opts.kind ?? 'heart'
   const done = (text: string, tries: number, how: string) => { log.info('check', 'settled', { kind, tries, how, ms: Date.now() - started }); return text }
   let draft = held
+  let writeMs = 0 // of a rewrite; the first draft was timed by whoever wrote it
   for (let i = 0; i <= TRIES; i++) {
     // The second attempt at an ordinary reply is told to leave the books alone. If it did, there is nothing to check.
     if (i > 0 && kind !== 'texts' && !mentionsBooks(draft, said(turn))) return done(draft, i, 'without the books')
     const by: Parameters<Seen>[0][] = []
     const verdict = await verify(supabase, question, sent + draft, kind, passages, spent, (x) => by.push(x))
-    turn.note?.({ text: draft, problems: verdict.problems, checked: verdict.checked, by })
+    turn.note?.({ text: draft, problems: verdict.problems, checked: verdict.checked, writeMs, lookMs: verdict.lookMs, by })
     if (verdict.ok) return done(draft, i, 'checked')
 
     // What passed, up to the first sentence that didn't: later sentences lean on it ("he", "that day").
@@ -84,8 +85,10 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
 
     // With no checker answering, another draft about the books could not be checked either.
     if (last || (!verdict.checked && kind === 'texts')) break
+    const asked = Date.now()
     try {
       draft = (await turn.write(again(turn, sent, draft, verdict))).trim()
+      writeMs = Date.now() - asked
     } catch (err) {
       log.warn('check', 'rewrite failed', {}, err)
       break
