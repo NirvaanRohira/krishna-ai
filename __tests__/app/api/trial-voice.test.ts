@@ -25,10 +25,10 @@ describe('/api/trial/voice', () => {
   })
 
   it('speaks only the fixed lines in the listed voices', async () => {
-    const res = await post({ voice: 'deep', lang: 'hi', text: 'read this instead' })
+    const res = await post({ voice: 'now', lang: 'hi', text: 'read this instead' })
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('audio/mpeg')
-    expect(synthesize).toHaveBeenCalledWith(TRIAL_LINES.hi, { voice: { name: 'hi-IN-Wavenet-B', rate: 0.88, pitch: -3 } })
+    expect(synthesize).toHaveBeenCalledWith(TRIAL_LINES.hi, { voice: { name: 'hi-IN-Wavenet-B', rate: 0.9, pitch: -3 } })
     for (const bad of [{ voice: 'nope', lang: 'en' }, { voice: 'now', lang: 'fr' }, { voice: 'now' }, null]) expect((await post(bad)).status).toBe(400)
     expect(synthesize).toHaveBeenCalledTimes(1)
   })

@@ -1,7 +1,7 @@
 import { randomInt, timingSafeEqual } from 'node:crypto'
 import { askModel, errorCode, type LLMErrorCode } from '@/lib/llm'
 import { buildPrompt } from '@/lib/prompts/chat'
-import { harmHelpline, momentOf } from '@/lib/prompts/moments'
+import { harmHelpline, momentOf, momentWith } from '@/lib/prompts/moments'
 import { ReplyGate } from '@/lib/reply-gate'
 import type { Passage } from '@/lib/scripture/passages'
 import { log } from '@/lib/log'
@@ -68,13 +68,14 @@ async function askPatiently({ provider, model, body }: Contestant, prompt: strin
 export async function compareReplies(message: string, lang: 'en' | 'hi', passages: Passage[], history: { role: 'user' | 'assistant'; content: string }[] = []): Promise<TrialReply[]> {
   const prompt = buildPrompt(passages, history, message)
   const moment = momentOf(message)
+  const quiet = momentWith(history, message).moment !== 'ordinary'
   const skip: ContestantId = process.env.OPENROUTER_API_KEY ? 'dsflash' : 'dsus'
   const ids = (Object.keys(CONTESTANTS) as ContestantId[]).filter((id) => id !== skip)
   const replies = await Promise.all(ids.map(async (id): Promise<TrialReply> => {
     const { model, name, usd } = CONTESTANTS[id]
     try {
       const r = await askPatiently(CONTESTANTS[id], prompt)
-      const gate = new ReplyGate(passages, moment !== 'ordinary')
+      const gate = new ReplyGate(passages, quiet)
       // Some open models print their thinking first.
       gate.push(r.text.replace(/<(think|thought)>[\s\S]*?<\/\1>/gi, ''))
       gate.end()

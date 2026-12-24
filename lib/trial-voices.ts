@@ -5,8 +5,8 @@
 export type TrialVoice = { id: string; name: string; tier: 'standard' | 'hd'; rate: number; pitch?: number }
 
 export const TRIAL_VOICES: TrialVoice[] = [
-  { id: 'now', name: 'Wavenet-B', tier: 'standard', rate: 0.9 },
-  { id: 'deep', name: 'Wavenet-B', tier: 'standard', rate: 0.88, pitch: -3 },
+  { id: 'now', name: 'Wavenet-B', tier: 'standard', rate: 0.9, pitch: -3 },
+  { id: 'before', name: 'Wavenet-B', tier: 'standard', rate: 0.9 },
   { id: 'wave-c', name: 'Wavenet-C', tier: 'standard', rate: 0.88 },
   { id: 'charon', name: 'Chirp3-HD-Charon', tier: 'hd', rate: 0.9 },
   { id: 'algieba', name: 'Chirp3-HD-Algieba', tier: 'hd', rate: 0.9 },

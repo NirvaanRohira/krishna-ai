@@ -85,7 +85,7 @@ function VoiceTrial({ trialKey }: { trialKey: string }) {
         const letter = String.fromCharCode(65 + i)
         return (
           <div key={v.id} className="trial__row trial__voice">
-            <span>Voice {letter}{v.id === 'now' ? ' (now)' : ''}</span>
+            <span>Voice {letter}{v.id === 'now' ? ' (now)' : v.id === 'before' ? ' (before)' : ''}</span>
             {(['en', 'hi'] as const).map((lang) => (
               <button key={lang} type="button" className="btn-ghost" aria-label={`Voice ${letter}, ${lang === 'en' ? 'English' : 'Hindi'}`} onClick={() => play(v.id, lang)}>
                 {playing === `${v.id}-${lang}` ? 'Playing…' : lang === 'en' ? 'English' : 'Hindi'}

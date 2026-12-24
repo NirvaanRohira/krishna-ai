@@ -6,7 +6,7 @@ import { checkRateLimit, rateLimitKey } from '@/lib/rateLimit'
 import { classifyMessage } from '@/lib/guardrails/classifier'
 import { getGuardrailResponse } from '@/lib/guardrails/responses'
 import { buildPrompt } from '@/lib/prompts/chat'
-import { harmHelpline, momentOf } from '@/lib/prompts/moments'
+import { harmHelpline, momentOf, momentWith } from '@/lib/prompts/moments'
 import { ReplyGate } from '@/lib/reply-gate'
 import { passagesFor } from '@/lib/scripture/search'
 import { modelsFor, type Route } from '@/lib/router'
@@ -169,7 +169,7 @@ export async function POST(req: Request) {
         return line
       }
       await writer.write(sseChunk({ t: 's', id: sessionId, src: [] }))
-      const gate = new ReplyGate(passages, voice || momentOf(message) !== 'ordinary')
+      const gate = new ReplyGate(passages, voice || momentWith(recentHistory, message).moment !== 'ordinary')
       await write(gate, buildPrompt(passages, recentHistory, message, systemPrompt, { voice }), { lang: msgLang, kind })
       await say(gate.end())
 

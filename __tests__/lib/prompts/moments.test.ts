@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { harmHelpline, momentOf } from '@/lib/prompts/moments'
+import { harmHelpline, momentOf, momentWith } from '@/lib/prompts/moments'
 import { buildPrompt, CONVERSATION_STARTS, replyNote } from '@/lib/prompts/chat'
 
 describe('moments handled in code, not left to the model', () => {
@@ -40,6 +40,19 @@ describe('moments handled in code, not left to the model', () => {
     expect(buildPrompt([], [], 'My husband hits me')).toContain('not their karma')
   })
 
+  it('remembers the moment for the next couple of messages', () => {
+    const say = (...texts: string[]) => texts.flatMap((content) => [{ role: 'user' as const, content }, { role: 'assistant' as const, content: 'I am here.' }])
+    const dead = say('My father died last week')
+    expect(momentWith(dead, 'Do you know where he is now, Krishna?')).toEqual({ moment: 'grief', earlier: true })
+    expect(replyNote(dead, 'Do you know where he is now, Krishna?')).toMatch(/not a proof[\s\S]*No leaf|No lesson[\s\S]*not a proof/)
+    expect(replyNote(say('My husband hits me'), 'He said sorry this morning')).toMatch(/an apology does not make them safe/)
+    // Their newest words win, and it fades once they have talked about other things.
+    expect(momentWith(dead, 'now my husband hits me')).toEqual({ moment: 'harm', earlier: false })
+    expect(momentWith(say('My father died last week', 'thank you', 'I have an exam'), 'how do I study?').moment).toBe('ordinary')
+    // What Kanha said is not what the person said.
+    expect(momentWith([{ role: 'assistant', content: 'your father died' }], 'hello').moment).toBe('ordinary')
+  })
+
   it('has the right helplines in both languages, and stays fast on hostile input', () => {
     for (const l of ['en', 'hi'] as const) expect(harmHelpline(l)).toMatch(/112[\s\S]*181/)
     const t = performance.now()
@@ -57,5 +70,14 @@ describe('where the examples end', () => {
       expect(start).toBeGreaterThan(prompt.lastIndexOf("Seeker: my dad's surgery is tomorrow"))
       expect(prompt.indexOf(history[0]?.content ?? 'I got the promotion!!')).toBeGreaterThan(start)
     }
+  })
+})
+
+describe('stories in his voice', () => {
+  it('come from a fixed list, with nothing added', () => {
+    const prompt = buildPrompt([], [], 'tell me a story from your childhood')
+    expect(prompt).toContain('## Moments you lived')
+    expect(prompt).toMatch(/Add no scene, speech or detail of your own/)
+    expect(prompt).toMatch(/beta or बेटा/)
   })
 })

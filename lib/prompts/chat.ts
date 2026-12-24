@@ -1,6 +1,6 @@
 import { SYSTEM_PROMPT_V4 } from '@/lib/prompts/system_v4'
 import { parseRef, splitReply } from '@/lib/scripture-page'
-import { MOMENT_NOTES, momentOf } from '@/lib/prompts/moments'
+import { EARLIER_NOTE, MOMENT_NOTES, momentWith } from '@/lib/prompts/moments'
 import { missingGitaVerse } from '@/lib/verses/life'
 import { passageBlock, type Passage } from '@/lib/scripture/passages'
 import { detectLanguage, type Lang } from '@/lib/language'
@@ -40,8 +40,8 @@ const wordsOf = (content: string) => splitReply(content).flatMap((x) => (x.kind 
  * What it writes is checked again on the way out (lib/reply-gate.ts).
  */
 export function replyNote(history: Message[], message: string, voice = false, hasPassages = true): string {
-  const moment = momentOf(message)
-  if (moment !== 'ordinary') return `[${voice ? 'Spoken reply. ' : ''}${MOMENT_NOTES[moment]}]`
+  const { moment, earlier } = momentWith(history, message)
+  if (moment !== 'ordinary') return `[${voice ? 'Spoken reply. ' : ''}${(earlier ? EARLIER_NOTE : MOMENT_NOTES)[moment]}]`
 
   const missing = missingGitaVerse(message)
   if (missing) return `[${voice ? 'Spoken reply. ' : ''}${missing} Say so kindly in your first sentence, make nothing up about it, and ask what they were looking for. Under 50 words. No verse leaf.]`
