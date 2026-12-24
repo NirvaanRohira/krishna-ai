@@ -1,4 +1,5 @@
 import OpenAI from 'openai'
+import { noteRefusal } from '@/lib/credit'
 import { geminiForUsers } from '@/lib/gemini-users'
 
 type ProviderConfig = {
@@ -146,7 +147,15 @@ const DEFAULT_STREAM_IDLE = 20_000
 
 export type LLMOptions = { timeoutMs?: number; streamIdleMs?: number }
 
+/** Out of credit: whoever runs the site hears of it at once, and the next model is asked meanwhile. */
+const watched = (send: typeof fetch): typeof fetch => async (url, init) => {
+  const res = await send(url, init)
+  if (!res.ok) void noteRefusal(res).catch(() => {})
+  return res
+}
+
 function makeClient(cfg: ProviderConfig, fetchWith?: typeof fetch): OpenAI {
+  if (cfg.baseURL.startsWith('https://openrouter.ai/')) fetchWith = watched(fetchWith ?? ((url, init) => fetch(url, init)))
   return new OpenAI({ apiKey: cfg.apiKey(), baseURL: cfg.baseURL, defaultHeaders: cfg.headers, ...(fetchWith ? { fetch: fetchWith } : {}) })
 }
 

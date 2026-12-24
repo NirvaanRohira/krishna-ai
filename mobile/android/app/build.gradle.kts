@@ -15,8 +15,8 @@ android {
         applicationId = "app.kanha.android"
         minSdk = 26          // Android 8.0: ~97% of active devices in India
         targetSdk = 36       // Google Play requires the latest target for new apps
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.8.0"
         buildConfigField("String", "KANHA_BASE_URL", "\"https://kanhacall.vercel.app\"")
         // Google sign-in: the *web* OAuth client that Supabase's Google provider uses (public; it
         // is in every Google sign-in URL). The phone gets an ID token for it, Supabase checks it.

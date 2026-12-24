@@ -184,10 +184,16 @@ private fun SeekerBubble(text: String) {
     }
 }
 
+/** What the wait is for, in chat and in voice mode. */
+internal fun waitingLine(checkingBooks: Boolean, hi: Boolean): String = when {
+    checkingBooks -> if (hi) "ग्रंथों में देख रहा हूँ…" else "Looking in the books…"
+    else -> if (hi) "विचार कर रहा हूँ…" else "Reflecting…"
+}
+
 @Composable
 private fun KanhaReply(m: ChatMessage, hi: Boolean) {
     if (m.text.isEmpty()) {
-        Text(if (hi) "विचार कर रहा हूँ…" else "Reflecting…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+        Text(waitingLine(m.checkingBooks, hi), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

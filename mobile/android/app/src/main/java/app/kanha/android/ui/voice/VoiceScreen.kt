@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kanha.android.AppGraph
 import app.kanha.android.R
 import app.kanha.android.ui.chat.ChatViewModel
+import app.kanha.android.ui.chat.waitingLine
 import app.kanha.android.ui.theme.Kanha
 import app.kanha.core.Disclosure
 import app.kanha.core.Lang
@@ -82,6 +83,7 @@ fun VoiceScreen(graph: AppGraph, chat: ChatViewModel, lang: Lang, onClose: () ->
     val heard by voice.heard.collectAsStateWithLifecycle()
     val canTalkOver by voice.canTalkOver.collectAsStateWithLifecycle()
     val notice by voice.notice.collectAsStateWithLifecycle()
+    val messages by chat.messages.collectAsStateWithLifecycle()
 
     // Keep the screen awake while talking; stop everything when leaving.
     val view = LocalView.current
@@ -149,7 +151,7 @@ fun VoiceScreen(graph: AppGraph, chat: ChatViewModel, lang: Lang, onClose: () ->
             val label = when (state) {
                 VoiceState.Off -> if (hi) "बोलने के लिए छुएँ" else "Tap to talk"
                 VoiceState.Listening -> if (hi) "सुन रहा हूँ…" else "Listening…"
-                VoiceState.Thinking -> if (hi) "विचार कर रहा हूँ…" else "Reflecting…"
+                VoiceState.Thinking -> waitingLine(messages.lastOrNull()?.checkingBooks == true, hi)
                 VoiceState.Speaking -> when {
                     canTalkOver -> if (hi) "रोकने के लिए बोलें या छुएँ" else "Talk or tap to interrupt"
                     hi -> "रोकने के लिए छुएँ"

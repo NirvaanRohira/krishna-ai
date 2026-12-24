@@ -8,7 +8,9 @@ import { getGuardrailResponse } from '@/lib/guardrails/responses'
 import { buildPrompt } from '@/lib/prompts/chat'
 import { harmHelpline, letsModelAnswer, momentOf, momentWith } from '@/lib/prompts/moments'
 import { ReplyGate } from '@/lib/reply-gate'
+import { namesBooks } from '@/lib/check/claims'
 import { checkedReply } from '@/lib/check/settle'
+import { watchCredit } from '@/lib/credit'
 import { passagesFor } from '@/lib/scripture/search'
 import { modelsFor } from '@/lib/router'
 import type { Passage } from '@/lib/scripture/passages'
@@ -97,6 +99,7 @@ export async function POST(req: Request) {
     after(() => closeStaleSessions(supabase, user.id, sessionId))
   }
   const recentHistory: Message[] = resumed?.history ?? []
+  after(() => watchCredit())
 
   const stream = new TransformStream<Uint8Array, Uint8Array>()
   const writer = stream.writable.getWriter()
@@ -183,6 +186,8 @@ export async function POST(req: Request) {
         return line
       }
       await send(sseChunk({ t: 's', id: sessionId, src: [] }))
+      // The whole answer is held until it is checked, which takes some seconds: say what the wait is for.
+      if (kind === 'texts' || namesBooks(message)) await send(sseChunk({ t: 'w', v: 'books' }))
       const gate = new ReplyGate(passages, voice || momentWith(recentHistory, message).moment !== 'ordinary')
       await write(gate, systemPrompt, kind, passages)
       await say(gate.end())

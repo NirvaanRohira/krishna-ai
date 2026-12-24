@@ -79,10 +79,10 @@ describe('POST /api/chat: who may ask, and what', () => {
     expect(passagesFor).not.toHaveBeenCalled()
   })
 
-  it('starts a session, and sweeps up stale ones after the response', async () => {
+  it('starts a session; after the response, sweeps up stale ones and looks at the AI credit', async () => {
     expect((await ask('what is dharma?')).sessionId).toBe('sess-123')
     expect(startSession).toHaveBeenCalledWith(expect.anything(), 'user-123')
-    expect(after).toHaveBeenCalledTimes(1)
+    expect(after).toHaveBeenCalledTimes(2)
   })
 
   it('goes on with their own session, but never someone else’s', async () => {
@@ -110,6 +110,11 @@ describe('POST /api/chat: the reply', () => {
     expect(response).toBe('The soul is eternal')
     expect(raw).toContain('[DONE]')
     expect(saved()).toEqual([expect.anything(), 'sess-123', 'what is karma?', 'The soul is eternal', []])
+  })
+
+  it('says what the wait is for when an answer is checked against the books, and only then', async () => {
+    expect((await ask('what is karma?')).events.map((e: { t: string }) => e.t).slice(0, 2)).toEqual(['s', 'w'])
+    expect((await ask('I had a long day at work')).events.some((e: { t: string }) => e.t === 'w')).toBe(false)
   })
 
   it('finishes and saves the reply when the person interrupts or leaves part-way', async () => {

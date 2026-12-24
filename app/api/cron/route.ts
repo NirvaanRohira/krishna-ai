@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
+import { alertOwner } from '@/lib/alert'
+import { watchCredit } from '@/lib/credit'
 import { log } from '@/lib/log'
 import { sendEmail } from '@/lib/email/send'
 import { expiryReminderEmail } from '@/lib/email/templates'
@@ -11,7 +13,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 // Scheduled jobs, called by Vercel Cron (vercel.json; it sends GET with the bearer
 // secret automatically when CRON_SECRET is set), Google Cloud Scheduler, or GitHub Actions:
-//   POST /api/cron?task=spend   — hourly: estimate today's AI spend, alert if over budget
+//   POST /api/cron?task=spend   — daily (hourly if a scheduler is set up): estimate today's AI spend,
+//                                 alert if over budget or if OpenRouter credit is low (lib/credit.ts)
 //   POST /api/cron?task=purge   — daily: delete conversations past the retention window
 //   POST /api/cron?task=reminders — daily: email people whose paid pass ends in ~3 days
 //   POST /api/cron?task=daily   — 06:30 IST: retention purge, write today's verse, review
@@ -74,18 +77,6 @@ async function runReminders(admin: SupabaseClient) {
   }
 }
 
-async function alert(text: string) {
-  const url = process.env.ALERT_WEBHOOK_URL // Slack / Google Chat / Discord incoming webhook
-  if (!url) return false
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, content: text }),
-    signal: AbortSignal.timeout(8000),
-  }).catch(() => null)
-  return Boolean(res?.ok)
-}
-
 export async function POST(req: Request) {
   if (!authorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const admin = createAdminClient()
@@ -112,13 +103,13 @@ export async function POST(req: Request) {
     const over = spend.total >= budget
     let alerted = false
     if (over) {
-      alerted = await alert(`⚠️ Kanha AI spend today is ~$${spend.total} (LLM $${spend.llm}, voice $${spend.tts}), over the $${budget}/day alert line. ${totals.active_users} users, ${totals.messages} messages.`)
+      alerted = await alertOwner(`⚠️ Kanha AI spend today is ~$${spend.total} (LLM $${spend.llm}, voice $${spend.tts}), over the $${budget}/day alert line. ${totals.active_users} users, ${totals.messages} messages.`)
       log.warn('cron', 'daily spend over budget', { ...totals, spend_usd: spend.total, budget_usd: budget })
     } else {
       log.info('cron', 'daily spend ok', { ...totals, spend_usd: spend.total, budget_usd: budget })
     }
-    const reminders = await runReminders(admin)
-    return NextResponse.json({ day, totals, spend, budget, over, alerted, reminders })
+    const [credit, reminders] = await Promise.all([watchCredit({ now: true }), runReminders(admin)])
+    return NextResponse.json({ day, totals, spend, budget, over, alerted, credit, reminders })
   }
 
   if (task === 'daily') {

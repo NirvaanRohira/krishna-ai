@@ -17,6 +17,8 @@ sealed interface ChatEvent {
     data class Chunk(val text: String) : ChatEvent
     /** The server's own user-facing message (never internal detail) plus a short safe code. */
     data class Failed(val message: String, val code: String?) : ChatEvent
+    /** The answer is held while the server checks it against the books. */
+    data object CheckingBooks : ChatEvent
     data object Done : ChatEvent
 }
 
@@ -57,6 +59,7 @@ class ChatStreamParser {
                 sources = (obj["src"] as? JsonArray)?.mapNotNull { source(it as? JsonObject) } ?: emptyList(),
             )
             "c" -> obj["v"]?.jsonPrimitive?.contentOrNull?.let { ChatEvent.Chunk(it) }
+            "w" -> ChatEvent.CheckingBooks
             "e" -> ChatEvent.Failed(
                 message = obj["msg"]?.jsonPrimitive?.contentOrNull ?: FALLBACK_ERROR,
                 // Only short lowercase codes (ai_model, ai_quota…) are shown, as on the web.

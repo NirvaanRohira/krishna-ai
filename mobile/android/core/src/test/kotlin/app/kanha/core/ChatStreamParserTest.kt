@@ -48,4 +48,9 @@ data: [DONE]
         )
         assertEquals(listOf(ChatEvent.Session(null, emptyList())), events)
     }
+
+    @Test
+    fun `says when the answer is being checked against the books`() {
+        assertEquals(listOf(ChatEvent.CheckingBooks), ChatStreamParser().feed("data: {\"t\":\"w\",\"v\":\"books\"}\n\n"))
+    }
 }

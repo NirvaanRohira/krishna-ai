@@ -102,18 +102,20 @@ Later, Supabase **Branching** (paid) can create a throwaway DB per pull request 
 | Job | When | What it does |
 |---|---|---|
 | `POST /api/cron?task=daily` | 06:30 IST (01:00 UTC) | Retention purge, writes today's verse (`daily_verses`), sends the morning push |
-| `POST /api/cron?task=spend` | hourly | Estimates today's AI spend from usage counters; posts to `ALERT_WEBHOOK_URL` (Slack, Google Chat or Discord) when over `SPEND_ALERT_USD_PER_DAY` |
+| `POST /api/cron?task=spend` | daily 21:00 IST | Estimates today's AI spend from usage counters; posts to `ALERT_WEBHOOK_URL` (Slack, Google Chat or Discord) when over `SPEND_ALERT_USD_PER_DAY`. Also looks at the OpenRouter credit |
 | `POST /api/cron?task=purge` | daily 03:13 IST | Deletes conversations older than `RETENTION_MONTHS` (default 12), as the privacy notice promises |
 
 Both need `Authorization: Bearer $CRON_SECRET` (at least 16 characters). Ways to run them; pick one:
 
 - **Vercel Cron (set up; best while you're on Vercel):** `vercel.json` schedules both daily. Vercel sends the bearer header itself when `CRON_SECRET` is set. On Pro, change the spend check to hourly (`17 * * * *`).
-- **GitHub Actions (free, already set up):** `.github/workflows/scheduled-jobs.yml`. Add repo secrets `APP_URL` and `CRON_SECRET`.
+- **GitHub Actions (free, off until you add the secrets):** `.github/workflows/scheduled-jobs.yml`. Add repo secrets `APP_URL` and `CRON_SECRET`; until then every run says "skipping" and passes. GitHub runs "hourly" jobs only every few hours.
 - **Google Cloud Scheduler** (if on Cloud Run): create two HTTP jobs with that header.
 - **Supabase pg_cron** for the purge only (Database → Extensions → enable `pg_cron`):
   ```sql
   select cron.schedule('kanha-purge', '43 21 * * *', $$ select public.purge_old_data(12) $$);
   ```
+
+**OpenRouter credit** (`lib/credit.ts`) needs no schedule. After a chat, at most every half hour, the server reads what is left (the key's limit or the account balance, whichever ends first) and posts to `ALERT_WEBHOOK_URL` below `OPENROUTER_LOW_USD` (default 2). If OpenRouter refuses a request for want of credit, it posts at once. Each server repeats a warning after six hours at the earliest, so two servers can send the same one twice. Without `ALERT_WEBHOOK_URL` the warning is only a line in the logs (`area: credit`).
 
 Also set **Google Cloud billing budget alerts** at 50%, 80% and 100% of your monthly budget (Billing → Budgets & alerts). That's the backstop if the app-level alert ever fails.
 
@@ -160,7 +162,8 @@ Keep secrets in the hosting platform's secret store (Vercel env or GCP Secret Ma
 | `GOOGLE_TTS_API_KEY` (and optionally `SARVAM_API_KEY`) | yes | voice (AWS Polly was removed; delete any `AWS_*` variables) |
 | `TTS_PROVIDER`, `TTS_FALLBACK`, `GOOGLE_TTS_VOICE` | no | voice choice |
 | `CRON_SECRET` | yes | scheduled jobs |
-| `ALERT_WEBHOOK_URL` | yes | spend alerts |
+| `ALERT_WEBHOOK_URL` | yes | spend and low-credit alerts |
+| `OPENROUTER_LOW_USD` | no | warn when less than this is left at OpenRouter (default 2) |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | for payments | Dashboard → Account & Settings → API Keys. `rzp_test_…` in test mode, `rzp_live_…` when live |
 | `RAZORPAY_WEBHOOK_SECRET` | for payments | Same value as the secret on the webhook (Dashboard → Webhooks → `https://<domain>/api/payments/webhook`; events `payment.captured`, `order.paid`, `payment.failed`, `refund.processed`) |
 | `TTS_HD_PLANS` | no | Plans that get the Chirp 3 HD voice (default `premium`) |

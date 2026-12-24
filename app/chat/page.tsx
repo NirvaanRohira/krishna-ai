@@ -28,6 +28,7 @@ async function consumeStream(
   onChunk: (text: string) => void,
   onMeta: (sessionId: string, sources: Source[] | null) => void,
   onError: (msg: string) => void,
+  onWait: () => void,
 ) {
   const reader = res.body!.getReader()
   const decoder = new TextDecoder()
@@ -45,6 +46,7 @@ async function consumeStream(
         const d = JSON.parse(line.slice(6))
         if (d.t === 's') onMeta(d.id, 'src' in d ? cleanSources(d.src) : null)
         if (d.t === 'c') onChunk(d.v)
+        if (d.t === 'w') onWait()
         if (d.t === 'e') onError((d.msg ?? FALLBACK_ERROR) + (typeof d.code === 'string' && /^[a-z_]{2,20}$/.test(d.code) ? ` (code: ${d.code})` : ''))
       } catch { /* skip malformed lines */ }
     }
@@ -176,12 +178,14 @@ export default function ChatPage() {
     let firstChunkReceived = false
     const thinkingPhrases = lang === 'hi'
       ? ['हम्म...', 'ज़रा सोचने दो...', 'एक पल दो...']
-      : ['Hmm...', 'Let me reflect on this...', 'The texts speak to this...', 'Give me a moment...']
+      : ['Hmm...', 'Let me reflect on this...', 'Give me a moment...']
     let thinkingIndex = 0
+    // Set once the server says it is checking the answer against the books: then the wait says so, once.
+    let checking = false
     let thinkingInterval: ReturnType<typeof setInterval> | undefined
 
     const showThinkingPhrase = () => {
-      if (firstChunkReceived) return
+      if (firstChunkReceived || checking) return
       const phrase = thinkingPhrases[thinkingIndex++ % thinkingPhrases.length]
       if (ttsEnabled) say(phrase)
       flushSync(() => setMessages([...withUser, { role: 'assistant', content: phrase }]))
@@ -252,6 +256,13 @@ export default function ChatPage() {
         },
         (msg) => {
           errorMsg = msg
+        },
+        () => {
+          if (firstChunkReceived || checking) return
+          checking = true
+          const line = t('chat.checking_books')
+          if (ttsEnabled) say(line)
+          flushSync(() => setMessages([...withUser, { role: 'assistant', content: line }]))
         },
       )
 

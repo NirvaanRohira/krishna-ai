@@ -43,6 +43,15 @@ describe('/api/cron', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it('looks at the OpenRouter credit too', async () => {
+    vi.stubEnv('ALERT_WEBHOOK_URL', 'https://hooks.example/abc')
+    vi.stubEnv('OPENROUTER_API_KEY', 'k')
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/key') ? Response.json({ data: { limit_remaining: 0.4 } }) : new Response('ok')))
+    rpc.mockResolvedValue({ data: [{ active_users: 1, messages: 1, voice_chars: 0, llm_in_tokens: 1, llm_out_tokens: 1 }], error: null })
+    const { POST } = await import('@/app/api/cron/route')
+    expect((await (await POST(call('spend'))).json()).credit).toEqual({ left: 0.4, warned: true })
+  })
+
   it('runs the retention purge', async () => {
     rpc.mockResolvedValue({ data: { sessions_deleted: 4, usage_rows_deleted: 9 }, error: null })
     const { POST } = await import('@/app/api/cron/route')

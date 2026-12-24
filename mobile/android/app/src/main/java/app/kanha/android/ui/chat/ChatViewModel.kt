@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-data class ChatMessage(val id: Long, val fromSeeker: Boolean, val text: String, val failed: Boolean = false)
+data class ChatMessage(val id: Long, val fromSeeker: Boolean, val text: String, val failed: Boolean = false, val checkingBooks: Boolean = false)
 
 /**
  * One conversation. The server keeps the history and the session (only the session id is held
@@ -102,6 +102,7 @@ class ChatViewModel(
                             update(replyId, reply.toString())
                         }
                         is ChatEvent.Failed -> update(replyId, listOf(reply.toString(), event.message).filter { it.isNotBlank() }.joinToString("\n\n"), failed = true)
+                        ChatEvent.CheckingBooks -> _messages.value = _messages.value.map { if (it.id == replyId) it.copy(checkingBooks = true) else it }
                         ChatEvent.Done -> Unit
                     }
                 }
