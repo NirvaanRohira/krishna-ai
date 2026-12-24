@@ -32,7 +32,7 @@ export default function PrivacyPage() {
       <p>We share your messages with AI providers only to generate replies, voice and transcripts, and to check, after the fact, that replies are accurate about the scriptures, respectful and safe (an automated review; its notes are kept with the message and deleted with it). They act on our instructions and are not permitted to use your data for their own purposes. Some of them are outside India, mainly in the United States. [Exact regions and contracts to be confirmed before launch.]</p>
       <ul>
         <li><strong>Writing replies:</strong> Groq, and OpenRouter, which passes the message to one of three US hosts: Fireworks, Baseten or Together. We send messages through OpenRouter only under its no-storage setting, so they are not kept after the reply is written, unless the law requires it. The model these hosts run was made by DeepSeek, a company in China; we do not send your messages to DeepSeek.</li>
-        <li><strong>Safety checks, transcripts and automated reviews:</strong> Groq. When Groq is busy, a review may go to the companies that write replies.</li>
+        <li><strong>Safety checks, transcripts and automated reviews:</strong> Groq. When Groq is busy, a safety check or review may go to the companies that write replies.</li>
         <li><strong>Kanha&apos;s spoken voice:</strong> Google Cloud text-to-speech.</li>
         <li><strong>Database, sign-in and scripture search:</strong> Supabase. Our database is in Mumbai.</li>
         <li><strong>Running the website:</strong> Vercel.</li>

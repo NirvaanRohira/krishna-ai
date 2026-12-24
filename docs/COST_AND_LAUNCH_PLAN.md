@@ -12,7 +12,7 @@ lives in `COST_AND_AVATAR_PLAN.md` (model and pricing history) and `RUNBOOK.md` 
 
 | Service | Today | The catch | Before selling |
 |---|---|---|---|
-| **Groq** (writes the replies) | Free tier, no card | Daily and per-minute caps **shared by all users**. A few testers can use up the day; then the backup AI answers, or nothing does. | Add billing (pay as you go). |
+| **Groq** (safety check on every message, backup writer) | Free tier, no card | **100 small checks a day, shared by all users** (seen 24 Dec 2026). After that the safety check and the reading of Hindi messages go to OpenRouter, so its credit must not run out. | Add billing (pay as you go). |
 | **Google Text-to-Speech** (Kanha's voice) | Free monthly allowance: 1M HD characters, 4M standard | A billing account is attached, so usage past the allowance is charged. | Set a Google Cloud budget alert (e.g. ₹2,000/month). |
 | **Vercel** (hosting) | Hobby plan | Hobby **doesn't allow commercial use**; logs kept only 1 hour. | Pro, $20/month. |
 | **Supabase** (database) | Free plan | **No backups**; pauses after 7 idle days. | Pro, $25/month, for the production project. |

@@ -358,7 +358,7 @@ export async function askModel(provider: string, model: string, prompt: string, 
   }
 }
 
-async function classifyWith(c: OpenAI, cfg: ProviderConfig, model: string, prompt: string, timeoutMs: number): Promise<string> {
+async function classifyWith(c: OpenAI, cfg: ProviderConfig, model: string, prompt: string, timeoutMs: number, last: boolean): Promise<string> {
   const completion = await raceTimeout(
     c.chat.completions.create({
       model,
@@ -367,24 +367,39 @@ async function classifyWith(c: OpenAI, cfg: ProviderConfig, model: string, promp
       // this cap. 10 tokens left them with an empty answer; this still caps cost tightly.
       max_tokens: 300,
       ...extra(cfg, model),
-    } as OpenAI.ChatCompletionCreateParamsNonStreaming),
+    } as OpenAI.ChatCompletionCreateParamsNonStreaming, last ? {} : { maxRetries: 0 }),
     timeoutMs
   )
   return (completion.choices[0]?.message?.content ?? '').trim()
 }
 
-let _classifyFallbackClient: OpenAI | undefined
+/** With a backup waiting, the first model gets this long at most. */
+const CLASSIFY_HURRY = 2_500
 
+/**
+ * A short answer from a small model: the safety check on every message, and reading a message for the
+ * scripture search. Without an answer the safety check is down to a list of words, so any failure
+ * (a used-up daily limit, a timeout, an empty reply) goes on to the next model that may see messages.
+ */
 export async function classify(prompt: string, opts: LLMOptions = {}): Promise<string> {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_CLASSIFY
-  try {
-    return await classifyWith(getClassifyClient(), classifyProviderCfg, CLASSIFY_MODEL, prompt, timeoutMs)
-  } catch (err) {
-    if (!classifyFallbackCfg || !shouldFallback(err)) throw err
-    console.warn('[llm] classify failed on', CLASSIFY_PROVIDER, '(', errorCode(err), ') — falling back to', FALLBACK_PROVIDER)
-    if (!_classifyFallbackClient) _classifyFallbackClient = makeClient(classifyFallbackCfg)
-    return classifyWith(_classifyFallbackClient, classifyFallbackCfg, classifyFallbackCfg.classifyModel, prompt, timeoutMs)
+  const list: Attempt[] = [
+    { provider: CLASSIFY_PROVIDER, model: CLASSIFY_MODEL, cfg: classifyProviderCfg, client: getClassifyClient },
+    ...(process.env.OPENROUTER_API_KEY ? [{ provider: 'deepseek-us', model: PROVIDERS['deepseek-us'].classifyModel, cfg: PROVIDERS['deepseek-us'], client: () => clientFor('deepseek-us') }] : []),
+    ...(classifyFallbackCfg ? [{ provider: FALLBACK_PROVIDER!, model: classifyFallbackCfg.classifyModel, cfg: classifyFallbackCfg, client: () => clientFor(FALLBACK_PROVIDER!) }] : []),
+  ]
+  for (const [i, { provider, model, cfg, client }] of list.entries()) {
+    const last = i === list.length - 1
+    try {
+      const answer = await classifyWith(client(), cfg, model, prompt, last ? timeoutMs : Math.min(timeoutMs, CLASSIFY_HURRY), last)
+      if (answer || last) return answer
+      console.warn('[llm] classify got an empty answer from', provider, '— trying', list[i + 1].provider)
+    } catch (err) {
+      if (last) throw err
+      console.warn('[llm] classify failed on', provider, '(', errorCode(err), ') — trying', list[i + 1].provider)
+    }
   }
+  return ''
 }
 
 export type LLMErrorCode = 'ai_model' | 'ai_auth' | 'ai_quota' | 'ai_timeout' | 'ai_unavailable' | 'internal'

@@ -34,7 +34,7 @@ const lastReply = (history: Message[]) => [...history].reverse().find((m) => m.r
 const wordsOf = (content: string) => splitReply(content).flatMap((x) => (x.kind === 'text' ? [x.text] : [])).join('\n')
 
 // Left alone it told someone their interview was "a day away" and that Arjuna had asked the same thing.
-const ONLY_WHAT_IS_TRUE = 'Use only what this seeker told you: add no day, event, person or plan. Give Arjuna, or yourself in the old days, only what the list of moments or the passages found say.'
+const ONLY_WHAT_IS_TRUE = 'Use only what this seeker told you: add no day, event, person or plan, and do not guess whether they or someone they mention is a man or a woman. Most replies need no scene from your own life. If you tell one, it is in the list of moments or was found above, and you tell it as it stands there: no other friend, quarrel or promise of yours, and never that you told Arjuna not to fight.'
 
 /**
  * The note placed right before the reply, where models follow instructions best. Two things are
@@ -57,7 +57,7 @@ export function replyNote(history: Message[], message: string, voice = false, ha
   const canLeaf = hasPassages && !last.includes('<page')
 
   if (kind === 'texts') {
-    const facts = `They are asking about the books. Answer exactly what they asked, in your first sentence. ${hasPassages ? 'Take the facts from what was found above; where it does not cover the question, use' : 'Use'} only what is certain and widely known, and if you are not certain, say that you will not guess. Never make up a quote, a verse, a scene or a reason. If the books differ, or it is a later or popular telling, say so.`
+    const facts = `They are asking about the books. Answer exactly what they asked, in your first sentence. ${hasPassages ? 'Take the facts from what was found above; where it does not cover the question, use' : 'Use'} only what is certain and widely known, and if you are not certain, say that you will not guess. Never make up a quote, a verse, a scene or a reason, and give a reference only in the numbers listed. If the books differ, or it is a later or popular telling, say so.`
     return voice
       ? `[Spoken reply: 30 to 70 words, in plain sentences someone would say aloud. ${facts} No <page>, no <next>.]`
       : `[30 to 90 words. ${facts} No lesson about their own life unless they asked for one.${canLeaf ? ` If one of the verses found above is the answer, add its leaf${shown}.` : ' No verse leaf this time.'} Then the <next> line.]`

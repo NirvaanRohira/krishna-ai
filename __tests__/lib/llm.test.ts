@@ -97,7 +97,7 @@ describe('lib/llm', () => {
   }, 200)
 
   it('classify rejects with a timeout error when the API call hangs beyond the classify timeout', async () => {
-    mockCreate.mockImplementationOnce(() => new Promise(() => {}))
+    mockCreate.mockImplementation(() => new Promise(() => {}))
     const mod = await import('@/lib/llm')
     await expect(mod.classify('test', { timeoutMs: 50 })).rejects.toThrow(/timeout|abort/i)
   }, 200)
@@ -319,6 +319,26 @@ describe('lib/llm — resilience after model retirements', () => {
     expect(await mod.classify('x')).toBe('SAFE')
     expect(mockCreate.mock.calls[0][0].max_tokens).toBe(300)
     expect(mockCreate.mock.calls[1][0].model).toBe('gemini-flash-lite-latest')
+    vi.stubEnv('LLM_FALLBACK', 'nvidia')
+    vi.resetModules()
+  })
+
+  it.each([
+    ['its daily limit is used up', () => Promise.reject(Object.assign(new Error('429 requests per day'), { status: 429 }))],
+    ['it answers nothing', () => Promise.resolve({ choices: [{ message: { content: '' } }] })],
+    ['it hangs', () => new Promise(() => {})],
+  ])('the safety check goes on to the US-hosted model when %s', async (_, first) => {
+    vi.resetModules()
+    vi.stubEnv('LLM_FALLBACK', 'none')
+    vi.stubEnv('OPENROUTER_API_KEY', 'or')
+    mockCreate.mockImplementationOnce(first).mockResolvedValueOnce({ choices: [{ message: { content: 'CRISIS' } }] })
+    const mod = await import('@/lib/llm')
+    expect(await mod.classify('nobody would miss me', { timeoutMs: 50 })).toBe('CRISIS')
+    expect(mockCreate.mock.calls[0][1]).toEqual({ maxRetries: 0 }) // don't sit out a limit with someone waiting
+    const [body] = mockCreate.mock.calls[1]
+    expect(body.model).toBe('deepseek/deepseek-v4.1-flash-1214')
+    expect(body.provider).toMatchObject({ zdr: true, data_collection: 'deny', only: ['fireworks/us', 'baseten/us', 'together/us'] })
+    vi.stubEnv('OPENROUTER_API_KEY', '')
     vi.stubEnv('LLM_FALLBACK', 'nvidia')
     vi.resetModules()
   })
