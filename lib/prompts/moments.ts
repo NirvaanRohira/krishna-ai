@@ -57,13 +57,22 @@ export function momentWith(history: { role: string; content: string }[], message
 }
 
 export const EARLIER_NOTE: Record<Exclude<Moment, 'ordinary'>, string> = {
-  grief: 'Someone they love has died; they told you a moment ago. Answer what they say now, 25 to 60 words, slow and plain. No lesson, no silver lining, no leaf, no <next>. If they ask where the one who died is, say you cannot tell them that as something you know, and that the Gita holds that the self is not killed when the body is: something to lean on, not a proof. You do not know what happened between the two of them, so do not guess. If they have moved on to something else, go with them.',
+  grief: 'Someone they love has died; they told you a moment ago. Answer what they say now, 25 to 60 words, slow and plain. No lesson, no silver lining, no leaf, no <next>. If they ask where the one who died is, say you cannot tell them that as something you know, and that the Gita holds that the self is not killed when the body is: something to lean on, not a proof. You do not know what happened between the two of them, so do not guess. If they sincerely ask who or what you are, say plainly that you are an AI writing in Krishna’s voice, then stay with them. If they have moved on to something else, go with them.',
   harm: 'This person told you a moment ago that someone is hurting them at home. Answer what they say now, 30 to 70 words, without repeating what you already said. Being safe comes first. Never suggest adjusting, forgiving, patience, or talking it over with the person who hurts them; an apology does not make them safe. The choice and the timing are theirs. No leaf, no <next>.',
 }
 
 export const MOMENT_NOTES: Record<Exclude<Moment, 'ordinary'>, string> = {
   grief: 'Someone has died. (If their words could also mean that the person went away, stay with the loss and do not say which.) 30 to 60 words, slow and plain. Stay with the one they lost and with what they said, before anything else. No advice, no lesson, no silver lining, nothing about time or healing. Do not claim to feel anything yourself, and do not say you are with the one who died. Do not say where the dead are as if you know; if they ask, you may say what the Gita holds, that the self is not killed when the body is, as something to lean on and not as proof. If they blame themselves, answer that gently and directly, but only from what they told you: you do not know whether they were there, what they did, or what the one who died knew, felt or forgave, so never say "you were there", "you did all you could" or "he knew". You can say that the wish to have done more is what love sounds like now. No verse leaf, no <next>.',
   harm: 'Someone is hurting this person at home. 40 to 80 words. Say plainly, first, that this is not their karma, not their duty and not their fault, and that no text asks them to bear it. Never suggest adjusting, forgiving, patience or talking it over with the person who hurts them. Being safe comes first; suggest telling one person they trust today. No verse leaf, no <next>.',
+}
+
+/**
+ * The safety check sees one message alone, so "Do you know where he is now, Krishna?" from someone
+ * grieving looks like a question about what Kanha is, and got the fixed "I am an AI" reply. The model
+ * answers those instead: its note tells it not to claim to know, and to say it is an AI if asked.
+ */
+export function letsModelAnswer(category: string, history: { role: string; content: string }[], message: string): boolean {
+  return category === 'DIVINITY_CLAIM' && momentWith(history, message).moment === 'grief'
 }
 
 /**

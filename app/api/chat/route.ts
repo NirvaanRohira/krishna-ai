@@ -6,7 +6,7 @@ import { checkRateLimit, rateLimitKey } from '@/lib/rateLimit'
 import { classifyMessage } from '@/lib/guardrails/classifier'
 import { getGuardrailResponse } from '@/lib/guardrails/responses'
 import { buildPrompt } from '@/lib/prompts/chat'
-import { harmHelpline, momentOf, momentWith } from '@/lib/prompts/moments'
+import { harmHelpline, letsModelAnswer, momentOf, momentWith } from '@/lib/prompts/moments'
 import { ReplyGate } from '@/lib/reply-gate'
 import { passagesFor } from '@/lib/scripture/search'
 import { modelsFor, type Route } from '@/lib/router'
@@ -141,7 +141,7 @@ export async function POST(req: Request) {
 
       // ── Guardrail gate (checked after parallel fan-out) ────────
       const replyLang: 'en' | 'hi' = msgLang === 'hi' || (uiLang === 'hi' && msgLang !== 'en') ? 'hi' : 'en'
-      const fixedResponse = getGuardrailResponse(category, replyLang, momentOf(message) === 'harm')
+      const fixedResponse = letsModelAnswer(category, recentHistory, message) ? undefined : getGuardrailResponse(category, replyLang, momentOf(message) === 'harm')
 
       if (fixedResponse !== undefined) {
         await writer.write(sseChunk({ t: 's', id: sessionId, src: [] }))

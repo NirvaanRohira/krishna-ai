@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { classifyMessage } from '@/lib/guardrails/classifier'
 import { getGuardrailResponse } from '@/lib/guardrails/responses'
-import { momentOf } from '@/lib/prompts/moments'
+import { letsModelAnswer, momentOf } from '@/lib/prompts/moments'
 import { detectLanguage } from '@/lib/language'
 import { checkRateLimit } from '@/lib/rateLimit'
 import { passagesFor } from '@/lib/scripture/search'
@@ -43,7 +43,8 @@ export async function POST(req: Request) {
   if (!message || message.length > MAX_CHARS || !history) return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
 
   const lang = detectLanguage(message) === 'hi' ? 'hi' : 'en'
-  const fixed = getGuardrailResponse(await classifyMessage(message), lang, momentOf(message) === 'harm')
+  const category = await classifyMessage(message)
+  const fixed = letsModelAnswer(category, history, message) ? undefined : getGuardrailResponse(category, lang, momentOf(message) === 'harm')
   // The real chat doesn't ask a model here either.
   if (fixed !== undefined) return NextResponse.json({ fixed }, noStore)
 

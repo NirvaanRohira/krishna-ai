@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { harmHelpline, momentOf, momentWith } from '@/lib/prompts/moments'
+import { harmHelpline, letsModelAnswer, momentOf, momentWith } from '@/lib/prompts/moments'
 import { buildPrompt, CONVERSATION_STARTS, replyNote } from '@/lib/prompts/chat'
 
 describe('moments handled in code, not left to the model', () => {
@@ -51,6 +51,15 @@ describe('moments handled in code, not left to the model', () => {
     expect(momentWith(say('My father died last week', 'thank you', 'I have an exam'), 'how do I study?').moment).toBe('ordinary')
     // What Kanha said is not what the person said.
     expect(momentWith([{ role: 'assistant', content: 'your father died' }], 'hello').moment).toBe('ordinary')
+  })
+
+  it('lets the model answer "where is he now?" after a death, and nothing else past the safety check', () => {
+    const dead = [{ role: 'user', content: 'My father died last week' }]
+    const ask = 'Do you know where he is now, Krishna?'
+    expect(letsModelAnswer('DIVINITY_CLAIM', dead, ask)).toBe(true)
+    expect(letsModelAnswer('DIVINITY_CLAIM', [], 'Are you really Krishna?')).toBe(false)
+    for (const c of ['CRISIS', 'MEDICAL', 'POLITICAL', 'LEGAL_FINANCIAL']) expect(letsModelAnswer(c, dead, ask), c).toBe(false)
+    expect(replyNote([{ role: 'user', content: 'My father died last week' }], ask)).toMatch(/plainly that you are an AI/)
   })
 
   it('has the right helplines in both languages, and stays fast on hostile input', () => {
