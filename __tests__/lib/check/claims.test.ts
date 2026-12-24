@@ -50,7 +50,7 @@ describe('names', () => {
       .filter((l) => !l.startsWith('# ')).map((l) => l.split('|').slice(1).join(' '))
     const text = lines.join('\n')
     const ordinary = new Set(text.match(/\b[a-z]{3,}\b/g))
-    const notNames = new Set(['Prayers', 'Teasing', 'Hindus', 'India', 'Himalaya', 'Sanskrit', 'Tat', 'Rajasthan'])
+    const notNames = new Set(['Prayers', 'Teasing', 'Hindus', 'India', 'Himalaya', 'Sanskrit', 'Tat', 'Rajasthan', 'Kashi'])
     const names = [...new Set(text.match(/(?<=[a-z,;] )[A-Z][a-z]{2,}\b/g))].filter((n) => !ordinary.has(n.toLowerCase()) && !notNames.has(n))
     expect(names.length).toBeGreaterThan(200)
     expect(names.filter((n) => !mentionsBooks(`Then ${n} went home.`))).toEqual([])

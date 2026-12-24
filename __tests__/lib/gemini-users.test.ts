@@ -70,9 +70,9 @@ describe('DeepSeek writes replies only from US hosts that keep nothing', () => {
     vi.stubEnv('OPENROUTER_API_KEY', 'x')
     await everythingAPersonCanTrigger()
     expect(asked.filter((u) => u.includes('api.deepseek.com'))).toEqual([])
-    const [{ checkers }, { askModel }] = await Promise.all([import('@/lib/router'), import('@/lib/llm')])
+    const [{ checkers, umpires }, { askModel }] = await Promise.all([import('@/lib/router'), import('@/lib/llm')])
     const before = sent.length
-    for (const { provider, model, body } of checkers().flat()) await askModel(provider, model, 'x', 5_000, body).catch(() => {})
+    for (const { provider, model, body } of [...checkers().flat(), ...umpires()]) await askModel(provider, model, 'x', 5_000, body).catch(() => {})
     const checks = sent.splice(before)
     expect(checks.length).toBeGreaterThan(4)
     for (const { url, body } of checks.filter((r) => !r.url.includes('api.groq.com'))) {

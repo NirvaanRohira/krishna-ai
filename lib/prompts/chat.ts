@@ -105,7 +105,8 @@ export function buildPrompt(
     // What never changes comes first, so providers can cache it.
     systemPrompt ?? SYSTEM_PROMPT_V4,
     CONVERSATION_STARTS,
-    historyBlock,
+    // A first message was once answered with an example's news: "yesterday it was an interview".
+    historyBlock || 'This is the first thing they have said to you. You know nothing else about them, their yesterday or their life.',
     ...(passages.length
       ? ['--- Found in the books for their next message (reference | what it says). Often none fits. ---', passageBlock(passages), '--- End ---']
       : []),

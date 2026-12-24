@@ -72,7 +72,7 @@ twice in a conversation.
 
 **Where verses come from: search by meaning.** The corpus (`krishna_corpus`) is 15,313 passages of bare
 Sanskrit, so searching it with someone's worries returned obscure lines. Kanha now searches a
-library of plain meanings in our own words (`data/scripture/*.txt`): 1,471 passages under 247 parent scenes.
+library of plain meanings in our own words (`data/scripture/*.txt`): 1,473 passages under 249 parent scenes.
 
 - **Covered verse by verse:** the Gita (all 700 verses), the Yoga Sutras and eight Upanishads.
   **The Bhagavatam** is covered chapter by chapter, plus about 60 well-known verses, not its 14,062 verses one by one.
@@ -106,6 +106,8 @@ A prompt can only ask a model to be careful. `lib/check/` decides:
 2. **Look up.** The library is searched for what the *reply* says, not only for the question.
 3. **Check.** Two models from different makers judge every sentence against numbered library lines. One objection is
    enough, and both must answer: on one checker's word a false line about Narakasura once got through. "Backed" without a real line number, and a sentence about the books they passed over, both count as wrong (`verify.ts`).
+   When only one of them missed the line, both look again at that sentence and those lines, and the objection falls only if
+   both say every part is there. Never for a line the library contradicts, a verse card or "the books never say".
 4. **Keep what passed.** If most of the reply passed, it ends before the first wrong sentence, because later ones lean on it.
    Otherwise it is written again, at most twice, with the objections and the right lines. An ordinary reply is told to
    finish without the books.

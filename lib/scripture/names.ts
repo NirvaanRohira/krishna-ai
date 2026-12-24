@@ -8,7 +8,7 @@ const NAMES = `
   Balaram Balarama Balram Barbarik Bhadra Bhagavad Bhagavatam Bhagiratha Bhanu Bharadwaja Bharata Bhaumasura Bhima
   Bhishma Bhishmaka Bhrigu Brahma Brahman Brihaspati Brihatsaman Chaitanya Charitamrita Chitraketu Chitrangada
   Chitraratha Dadhichi Daityas Daksha Dasharatha Devahuti Devaki Dhanvantari Dhrishtadyumna Dhritarashtra Dhruva
-  Draupadi Drona Dronacharya Drupada Duhshasana Durvasa Duryodhana Dushasana Dushyanta Dvivida Dwarka Ekalavya
+  Draupadi Drona Dronacharya Drupada Duhshasana Durvasa Duryodhana Dushasana Dushyanta Dvivida Dwarka Ekadashi Ekalavya
   Eklavya Gajendra Gandhara Gandhari Gandhi Gandiva Ganesha Ganga Garga Garuda Gayatri Ghatotkacha Gokul Govardhan
   Hamsa Hanuman Harishchandra Hastinapura Hidimba Hidimbi Hiranyakashipu Hiranyaksha Ikshvaku Indra Indraprastha
   Indras Iravan Ishavasya Ishvara Jambavan Jambavati Jambudvipa Janaka Janakas Janamejaya Janmashtami Jarasandha

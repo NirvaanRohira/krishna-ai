@@ -54,6 +54,44 @@ describe('the check', () => {
     expect(v.problems.join(' ')).toContain('give up anger')
   })
 
+  // One checker finds no line for the sentence; then both look again at that sentence alone.
+  const secondLook = (first: object, looks: (model: string) => object | Error) => async (p: string, model: string, prompt: string) => {
+    if (prompt.startsWith('Two people checked')) { const o = looks(model); if (o instanceof Error) throw o; return answer(o) }
+    return model.includes('deepseek') ? checks()(p, model, prompt) : answer({ lines: [{ n: 1, by: [], says: 'who laughed', ...first }], answers: 'yes', softens: 'no', why: '' })
+  }
+  const CARRIED = { lines: [{ n: 1, added: '', carried: 'yes' }] }
+  const said = 'Desire, anger and greed are three gates to hell.'
+
+  it('looks again when only one checker missed the line, and shows it to both', async () => {
+    vi.mocked(askModel).mockImplementation(secondLook({ verdict: 'missing' }, () => CARRIED))
+    expect(await verify({} as never, 'q', said, 'texts', [FOUND])).toMatchObject({ ok: true, checked: true })
+    const looks = vi.mocked(askModel).mock.calls.filter((c) => c[2].startsWith('Two people checked'))
+    expect(new Set(looks.map((c) => c[1])).size).toBe(2)
+    expect(looks[0][2]).toContain(said)
+  })
+
+  it('keeps the objection unless both say every part is there', async () => {
+    const no = [
+      (m: string) => (m.includes('deepseek') ? CARRIED : { lines: [{ n: 1, added: '', carried: 'no' }] }),
+      (m: string) => (m.includes('deepseek') ? CARRIED : { lines: [{ n: 1, added: 'that he laughed', carried: 'yes' }] }),
+      (m: string) => (m.includes('deepseek') ? CARRIED : { lines: [] }),
+      (m: string) => (m.includes('deepseek') ? new Error('busy') : CARRIED),
+    ]
+    for (const looks of no) {
+      vi.mocked(askModel).mockImplementation(secondLook({ verdict: 'missing' }, looks))
+      expect(await verify({} as never, 'q', said, 'texts', [FOUND])).toMatchObject({ ok: false, safe: '' })
+    }
+  })
+
+  it('never looks again at a line the library contradicts, a card, or "the books never say"', async () => {
+    const cases: [string, object][] = [[said, { verdict: 'against', by: [1] }], ['The Gita never speaks of anger.', { verdict: 'missing' }], ['<page ref="gita 1.1" title="x"><teaching>y</teaching></page>', { verdict: 'missing' }]]
+    for (const [reply, first] of cases) {
+      vi.mocked(askModel).mockClear().mockImplementation(secondLook(first, () => CARRIED))
+      expect((await verify({} as never, 'q', reply, 'texts', [FOUND])).ok, reply).toBe(false)
+      expect(vi.mocked(askModel).mock.calls.some((c) => c[2].startsWith('Two people checked')), reply).toBe(false)
+    }
+  })
+
   it('does not take "backed" on trust, and treats a broken answer as no answer', () => {
     const R = 'Arjuna sat down.'
     const says = (by: unknown, verdict = 'backed') => JSON.stringify({ lines: [{ n: 1, by, verdict }], answers: 'yes', softens: 'no' })

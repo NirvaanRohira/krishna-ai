@@ -30,6 +30,14 @@ type Checker = Choice & { body: Record<string, unknown>; /** Go on to the next m
 // Little thinking: medium took 7 to 9 seconds a check. Run scripts/eval_check.ts after changing it.
 // Room to think before the answer: at the usual limit a long check was cut off in the middle.
 const ROOM = { max_tokens: 4000 }
+const text = { type: 'string' }
+const obj = (properties: Record<string, object>) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties })
+const yesNo = { type: 'string', enum: ['yes', 'no'] }
+// Without a fixed shape one answer in four could not be read, and each cost three seconds.
+const SHAPE = { response_format: { type: 'json_schema', json_schema: { name: 'check', strict: true, schema: obj({
+  lines: { type: 'array', items: obj({ n: { type: 'integer' }, claim: text, verdict: { type: 'string', enum: ['none', 'backed', 'against', 'missing'] }, by: { type: 'array', items: { type: 'integer' } }, says: text, fix: text }) },
+  answers: yesNo, softens: yesNo, why: text,
+}) } } }
 
 /**
  * Who reads a reply about the books before it is shown (lib/check/verify.ts): two readers from different
@@ -38,14 +46,20 @@ const ROOM = { max_tokens: 4000 }
 export function checkers(): Checker[][] {
   const groq: Checker = { ...GPT_OSS, body: { ...ROOM, reasoning_effort: 'medium' } }
   if (!process.env.OPENROUTER_API_KEY) return [[groq]]
-  const baseten: Checker = { provider: 'gpt-oss-us', model: GPT_OSS.model, body: { ...ROOM, reasoning: { effort: 'low' } } }
-  const cerebras: Checker = { ...baseten, provider: 'gpt-oss-fast', hurryMs: 5_000 }
+  const baseten: Checker = { provider: 'gpt-oss-us', model: GPT_OSS.model, body: { ...ROOM, ...SHAPE, reasoning: { effort: 'low' } } }
+  // Fast enough to think longer: with little thinking it missed lines that were plainly there.
+  const cerebras: Checker = { ...baseten, provider: 'gpt-oss-fast', body: { ...baseten.body, reasoning: { effort: 'medium' } }, hurryMs: 6_000 }
   return [
     // Both must answer (lib/check/verify.ts), so a busy one is asked again, and then a third maker's model.
     [cerebras, baseten, groq, { ...QWEN, body: { ...ROOM, reasoning_effort: 'none' } }],
     [{ ...DEEPSEEK, body: ROOM }, { ...DEEPSEEK, body: ROOM }],
   ]
 }
+
+/** Who looks again when only one checker objected: one of each maker, and both must agree (lib/check/verify.ts). */
+export const umpires = (): Checker[] => process.env.OPENROUTER_API_KEY
+  ? [{ provider: 'gpt-oss-fast', model: GPT_OSS.model, body: { max_tokens: 2000, reasoning: { effort: 'medium' } } }, { ...DEEPSEEK, body: { max_tokens: 800 } }]
+  : []
 
 export type Route = { lang: Lang; kind: Kind }
 
