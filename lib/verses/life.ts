@@ -1,3 +1,4 @@
+import { libraryName } from '@/lib/scripture/names'
 // The verses Kanha can reach for when someone brings their life: Bhagavad Gita, chosen for real
 // situations, with what each one says in plain words. The meanings are our own, written against the
 // Sanskrit in the corpus (no translation is copied; docs/CORPUS_LICENSES.md).
@@ -91,7 +92,7 @@ export function missingGitaVerse(message: string): string | null {
 
 // People in the stories. Many are common names today, so they only count when the message isn't
 // about the writer ("my friend Karna", "मेरी बहन राधा").
-const PEOPLE = /\b(radha|karna?|draupadi|bhishma?|kunti|gandhari|duryodhana?|yudhishthira?|bhima|nakula|sahadeva|abhimanyu|ashwatthama|dron(a|acharya)|ekalavya|shishupala?|shakuni|vidura|sudama|yashoda|devaki|rukmini|kamsa?|jarasandha?|govardhana?|kaliya|nachiketa|yama|sanjaya|dhritarashtra|vyasa?|pandavas?|kauravas?|kurukshetra|gopis?|yadavas?|yadus?|barbarik|khatu shyam|ghatotkacha?|shikhandi|jayadratha|subhadra|parashurama|balaram[a]?|pradyumna|hanuman|narada?|prahlada?|ramayana?|kali ?yuga?|kalki|dwarka|vrindavan|avatars?)\b|राधा|कर्ण|द्रौपदी|भीष्म|कुंती|कुन्ती|गांधारी|दुर्योधन|युधिष्ठिर|अभिमन्यु|अश्वत्थामा|द्रोण|एकलव्य|शिशुपाल|शकुनि|विदुर|सुदामा|यशोदा|देवकी|रुक्मिणी|कंस|गोवर्धन|नचिकेता|संजय|धृतराष्ट्र|व्यास|पांडव|पाण्डव|कौरव|कुरुक्षेत्र/i
+const PEOPLE = /\b(radha|karna?(?! (?:hai|chahiye|chaht[aie]|padega|padta|hoga|tha|nahi|mushkil)\b)|draupadi|bhishma?|kunti|gandhari|duryodhana?|yudhishthira?|bhima|nakula|sahadeva|abhimanyu|ashwatthama|dron(a|acharya)|ekalavya|shishupala?|shakuni|vidura|sudama|yashoda|devaki|rukmini|kamsa?|jarasandha?|govardhana?|kaliya|nachiketa|yama|sanjaya|dhritarashtra|vyasa?|pandavas?|kauravas?|kurukshetra|gopis?|yadavas?|yadus?|barbarik|khatu shyam|ghatotkacha?|shikhandi|jayadratha|subhadra|parashurama|balaram[a]?|pradyumna|hanuman|narada?|prahlada?|ramayana?|kali ?yuga?|kalki|dwarka|vrindavan|avatars?)\b|राधा|कर्ण|द्रौपदी|भीष्म|कुंती|कुन्ती|गांधारी|दुर्योधन|युधिष्ठिर|अभिमन्यु|अश्वत्थामा|द्रोण|एकलव्य|शिशुपाल|शकुनि|विदुर|सुदामा|यशोदा|देवकी|रुक्मिणी|कंस|गोवर्धन|नचिकेता|संजय|धृतराष्ट्र|व्यास|पांडव|पाण्डव|कौरव|कुरुक्षेत्र/i
 const ABOUT_ME = /\b(i|i'm|my|mine|me|mera|meri|mere|mujhe|hamar[aei])\b|मेर[ाीे]|मुझे|हमार[ाीे]/i
 const TELL_ME = /\b(tell|teach|give|show) me\b|\bcan i ask\b|\bi (want to know|wonder(ed)?|heard|read|was wondering)\b|\bmujhe (batao|bataiye|sunao)\b|मुझे (बताओ|बताइए|सुनाओ)/gi
 // "Did Krishna marry?", "How did Krishna die?", but not "Krishna, what should I do?"
@@ -104,6 +105,14 @@ const asksAboutPeople = (message: string): boolean => {
   return !ABOUT_ME.test(m.replace(TELL_ME, '')) && (ABOUT_KRISHNA.test(m) || ASKS_HIM.test(m) || PEOPLE.test(m) || /\bmahabharata?\b|महाभारत/i.test(m))
 }
 
+// "Who cursed Parikshit?": a question about anyone in the library. Some are also names people have today
+// (Vijaya, Radha), so it must be shaped like a question.
+const QUESTION = /^\W*(who|whom|whose|what|why|how|when|where|which|did|does|was|were|is|tell)\b|\b(kaun|kyun|kyu|kisne|kaise|kahani)\b|कौन|क्यों|किसने|कैसे|कहानी/i
+const asksAboutAName = (message: string): boolean => {
+  const m = message.slice(0, 2000)
+  return QUESTION.test(m) && libraryName(m) && !ABOUT_ME.test(m.replace(TELL_ME, ''))
+}
+
 /** They are asking about the books, their stories or their people, not about their own life. */
 export const asksAboutTexts = (message: string): boolean =>
-  asksAboutPeople(message) || /\b(gita|geeta|bhagavatam?|bhagwat|upanishads?|yoga sutras?|vedas?|vedanta|scriptures?|verses?|shloka?s?|slokas?|puranas?|arjuna|uddhava|patanjali|ashramas?|varnas?)\b|\bwhat(?:'s| is| are| does)\b[^.?!\n]{0,20}\b(dharma|karma|moksha|atman|brahman|maya|yoga|bhakti|duties)\b|गीता|भागवत|उपनिषद|श्लोक|शास्त्र|वेद|अर्जुन/i.test(message)
+  asksAboutPeople(message) || asksAboutAName(message) || /\b(gita|geeta|bhagavatam?|bhagwat|upanishads?|yoga sutras?|vedas?|vedanta|scriptures?|verses?|shloka?s?|slokas?|puranas?|arjuna|uddhava|patanjali|ashramas?|varnas?)\b|\bwhat(?:'s| is| are| does)\b[^.?!\n]{0,20}\b(dharma|karma|moksha|atman|brahman|maya|yoga|bhakti|duties)\b|गीता|भागवत|उपनिषद|श्लोक|शास्त्र|वेद|अर्जुन/i.test(message)

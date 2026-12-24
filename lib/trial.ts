@@ -88,7 +88,7 @@ export async function compareReplies(supabase: SupabaseClient, message: string, 
       // side shows their own words, which is the point of comparing.
       if (only) {
         const started = Date.now()
-        const { free, rest, holding } = kind === 'texts' || namesBooks(message) ? { free: '', rest: draft, holding: true } : release(draft, true)
+        const { free, rest, holding } = kind === 'texts' || namesBooks(message) ? { free: '', rest: draft, holding: true } : release(draft, true, [message, ...history.map((m) => m.content)].join('\n'))
         const write = async (p: string) => clean((await askPatiently(CONTESTANTS[id], p)).text)
         gate.push(free + (holding ? await settle({ supabase, message, history, passages, opts: { kind }, write, note: (step) => checks.push(step) }, free, rest) : rest))
         r.ms += Date.now() - started

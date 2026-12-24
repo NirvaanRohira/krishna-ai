@@ -60,7 +60,7 @@ const SPLIT = `List what this reply says about Hindu scripture, its stories, its
 
 /** Short English statements to look up. The search reads only English. */
 async function claimsOf(reply: string): Promise<string[]> {
-  const about = pieces(reply).filter(mentionsBooks).map((x) => x.replace(/<page[^>]*>|<[^>]+>/g, ' ').trim()).filter(Boolean)
+  const about = pieces(reply).filter((x) => mentionsBooks(x)).map((x) => x.replace(/<page[^>]*>|<[^>]+>/g, ' ').trim()).filter(Boolean)
   if (!about.length) return []
   if (detectLanguage(about.join(' ')) === 'en') return about.slice(0, MAX_CLAIMS).map((x) => x.slice(0, 300))
   try {

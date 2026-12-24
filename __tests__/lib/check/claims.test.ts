@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { asksAboutTexts } from '@/lib/verses/life'
 import { describe, expect, it } from 'vitest'
 import { mentionsBooks, release } from '@/lib/check/claims'
 
@@ -39,5 +41,34 @@ describe('release', () => {
       expect(holding).toBe(true)
       expect(sent).not.toContain('Kuru')
     }
+  })
+})
+
+describe('names', () => {
+  it('knows every name in the library', () => {
+    const lines = readdirSync('data/scripture').filter((f) => f.endsWith('.txt')).flatMap((f) => readFileSync(`data/scripture/${f}`, 'utf8').split('\n'))
+      .filter((l) => !l.startsWith('# ')).map((l) => l.split('|').slice(1).join(' '))
+    const text = lines.join('\n')
+    const ordinary = new Set(text.match(/\b[a-z]{3,}\b/g))
+    const notNames = new Set(['Prayers', 'Teasing', 'Hindus', 'India', 'Himalaya', 'Sanskrit', 'Tat', 'Rajasthan'])
+    const names = [...new Set(text.match(/(?<=[a-z,;] )[A-Z][a-z]{2,}\b/g))].filter((n) => !ordinary.has(n.toLowerCase()) && !notNames.has(n))
+    expect(names.length).toBeGreaterThan(200)
+    expect(names.filter((n) => !mentionsBooks(`Then ${n} went home.`))).toEqual([])
+  })
+
+  it('stops at a name nobody mentioned, and not at one they brought up', () => {
+    const s = 'Then the old sage Zorvan cursed him.'
+    expect(release(s, true, 'who was he?').holding).toBe(true)
+    expect(release('Call Priya tonight.', true, 'I miss priya').holding).toBe(false)
+    expect(release('Do it on Monday, before you open Instagram.', true, 'hi').holding).toBe(false)
+  })
+
+  it('leaves ordinary Hinglish alone', () => {
+    for (const s of ['Khaana bana lo, phir jara baitho.', 'Kal subah uthkar baat karna.']) expect(mentionsBooks(s, 'hi'), s).toBe(false)
+  })
+
+  it('takes a question about any of them as one about the books', () => {
+    for (const q of ['Who cursed Parikshit?', 'Uddhav kaun tha?', 'karna kaun tha?', 'Why did Jayadratha stop them?']) expect(asksAboutTexts(q), q).toBe(true)
+    for (const q of ['Vijaya is not speaking to me', 'Why does my sister Radha hate me?', 'Karan kaun hai?', 'Ab kya karna chahiye?']) expect(asksAboutTexts(q), q).toBe(false)
   })
 })

@@ -52,6 +52,9 @@ ${texts
   return buildPrompt(texts ? known : [], history, message, systemPrompt, { ...opts, note })
 }
 
+/** Everything said so far. A name from here is one they know. */
+const said = (turn: Pick<Turn, 'message' | 'history'>): string => [turn.message, ...turn.history.map((m) => m.content)].join('\n')
+
 /** Checks what was held back, and gives back what may be shown in its place. */
 export async function settle(turn: Turn, sent: string, held: string): Promise<string> {
   const started = Date.now()
@@ -64,7 +67,7 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
   let draft = held
   for (let i = 0; i <= TRIES; i++) {
     // The second attempt at an ordinary reply is told to leave the books alone. If it did, there is nothing to check.
-    if (i > 0 && kind !== 'texts' && !mentionsBooks(draft)) return done(draft, i, 'without the books')
+    if (i > 0 && kind !== 'texts' && !mentionsBooks(draft, said(turn))) return done(draft, i, 'without the books')
     const by: Parameters<Seen>[0][] = []
     const verdict = await verify(supabase, question, sent + draft, kind, passages, spent, (x) => by.push(x))
     turn.note?.({ text: draft, problems: verdict.problems, checked: verdict.checked, by })
@@ -99,18 +102,19 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
 export async function* checkedReply(turn: Turn, stream: AsyncIterable<string>): AsyncGenerator<string> {
   let sent = ''
   let waiting = ''
+  const before = said(turn)
   // When they bring up the books, he answers about them from his first word, often without a name in it.
   let holding = turn.opts.kind === 'texts' || namesBooks(turn.message)
   for await (const chunk of stream) {
     waiting += chunk
     if (holding) continue
-    const r = release(waiting)
+    const r = release(waiting, false, before)
     if (r.free) { sent += r.free; yield r.free }
     waiting = r.rest
     holding = r.holding
   }
   if (!holding) {
-    const r = release(waiting, true)
+    const r = release(waiting, true, before)
     if (r.free) { sent += r.free; yield r.free }
     waiting = r.rest
     holding = r.holding
