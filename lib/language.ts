@@ -25,7 +25,14 @@ const HINGLISH_WORDS = new Set([
   'saath', 'rahe', 'rha', 'rhi', 'gaya', 'gayi', 'gaye', 'karta', 'karti', 'karte', 'karu', 'karun', 'sakta', 'sakti', 'chahiye', 'lagta', 'lagti', 'liye',
   'aaj', 'kal', 'abhi', 'phir', 'baad', 'saal', 'roz', 'sab', 'koi', 'agar', 'kyunki', 'jaise', 'kahan', 'kaun', 'matlab', 'zyada', 'accha', 'acha', 'theek',
   'ghar', 'maa', 'bhai', 'behen', 'dost', 'yaar', 'pyaar', 'shaadi', 'paise', 'paisa', 'naukri', 'kaam', 'baat', 'gussa', 'dukh', 'thak', 'akela', 'akeli', 'pareshan',
+  // How people ask about the stories: "Kya Krishna ne kabhi jhooth bola?" was once taken for English.
+  'ne', 'kabhi', 'kisne', 'kisko', 'kiska', 'kiski', 'kiske', 'kis', 'kisi', 'kyon', 'kitna', 'kitne', 'kitni', 'usne', 'unhone', 'maine', 'tumne', 'humne',
+  'bola', 'boli', 'bolo', 'kaha', 'kiya', 'kiye', 'diya', 'mara', 'maara', 'hota', 'hoti', 'hote', 'milta', 'milti', 'aata', 'aati', 'aate', 'karne', 'padhna', 'samajh', 'samajhte', 'maante',
+  'batao', 'bataiye', 'sunao', 'likha', 'likhi', 'jhooth', 'jhoot', 'jhuth', 'sach', 'jhagda', 'neend', 'maut', 'udaas', 'udas', 'khush', 'bimar', 'bura', 'buri', 'aisa', 'aise', 'itna', 'itni',
+  'iska', 'iski', 'iske', 'wale', 'wala', 'wali', 'patni', 'bhagwan', 'kahani',
 ])
+
+const ALSO_ENGLISH = new Set(['main', 'hum', 'karna', 'mere', 'mara'])
 
 export function detectLanguage(text: string): Lang {
   let best: Lang = 'en'
@@ -39,8 +46,8 @@ export function detectLanguage(text: string): Lang {
 
   const words = text.toLowerCase().match(/[a-z]+/g) ?? []
   const found = words.filter((w) => HINGLISH_WORDS.has(w))
-  // "main" and "hum" are English words too, and Karna is a person people ask about: alone they prove nothing.
-  const hits = found.some((w) => w !== 'main' && w !== 'hum' && w !== 'karna') ? found.length : 0
+  // "main", "hum" and "mere" are English words too, and Karna is a person people ask about: alone they prove nothing.
+  const hits = found.some((w) => !ALSO_ENGLISH.has(w)) ? found.length : 0
   if (words.length >= 3 && hits / words.length >= 0.2) return 'hinglish'
   if (words.length === 2 && hits === 2) return 'hinglish'
   return 'en'
