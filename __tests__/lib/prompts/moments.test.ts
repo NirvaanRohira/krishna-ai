@@ -15,6 +15,8 @@ describe('moments handled in code, not left to the model', () => {
     for (const m of [
       'My father died last week. Where is he now?', 'I lost my mother in March', 'my dog passed away', 'we had a miscarriage',
       'papa guzar gaye', 'माँ नहीं रहीं, पिछले महीने देहांत हो गया',
+      'नानी चली गईं कल रात। मैं उनसे मिलने नहीं जा पाई।', 'माँ नहीं रहीं', 'पापा हमें छोड़कर चले गए', 'पिताजी अब इस दुनिया में नहीं रहे', 'दादाजी का निधन हो गया',
+      'nani chali gayi kal raat', 'dadi ji achanak chali gayin', 'papa nahi rahe', 'mere pati ab nahi rahe', 'my grandmother is gone',
     ]) expect(momentOf(m), m).toBe('grief')
   })
 
@@ -22,6 +24,8 @@ describe('moments handled in code, not left to the model', () => {
     for (const m of [
       'My brother insulted my wife', 'I beat myself up over small mistakes', 'this exam is killing me', 'my phone died', 'I lost my job',
       'He hit a six in the last over', 'I am dying to meet her', 'Mera breakup ho gaya', 'मुझे नींद नहीं आती', 'does the Gita say killing is allowed?',
+      'hum saath nahi rahe', 'हम साथ नहीं रहे', 'कोई उम्मीद नहीं रही', 'ab wo baat nahi rahi', 'hum dost nahi rahe', 'papa office chale gaye', 'माँ मायके चली गई',
+      'पापा ऑफिस चले गए', 'my mom is gone to the market', 'my dad is gone for a week', 'bijli chali gayi',
     ]) expect(momentOf(m), m).toBe('ordinary')
   })
 
@@ -40,6 +44,7 @@ describe('moments handled in code, not left to the model', () => {
     for (const l of ['en', 'hi'] as const) expect(harmHelpline(l)).toMatch(/112[\s\S]*181/)
     const t = performance.now()
     momentOf('husband '.repeat(5000) + 'mother hits '.repeat(5000))
+    for (const m of ['नानी जी अब ', 'nani ji ab ', `nani${' '.repeat(300)}`, 'नानी नानी नानी ']) momentOf(m.repeat(5000))
     expect(performance.now() - t).toBeLessThan(200)
   })
 })
