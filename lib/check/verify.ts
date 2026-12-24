@@ -129,12 +129,17 @@ Return only JSON, one entry for every sentence, in order. "says" and "fix" only 
 
 const NEGATION = /\b(?:no|not|never|none|nothing|nowhere|without)\b/i
 const EMPTY = new Set('the and that this with from about books book gita bhagavatam mahabharata upanishad upanishads puranas purana epic scriptures scripture stories story texts text verse verses line lines library krishna radha arjuna say says said tell tells told give gives given name names named mention mentions mentioned state states never does not any anywhere nowhere there what which who whom his her their its him she they them have has are was were for old'.split(' '))
+const booksIn = (text: string): string[] => [...new Set(text.toLowerCase().match(/\bgita|\bbhagavat|\bmahabharat|\bupanishad|\bvaivarta|\bsamhita|\bepic\b|\bsanskrit text/g) ?? [])].map((b) => (/epic|sanskrit/.test(b) ? 'mahabharat' : b))
 /**
  * "The books never give her age" once passed on a line about something else, and it was wrong. So a line that
  * backs such a claim must itself be a denial, and be about the same thing: share at least half its other words.
  */
 function linesSayNot(claim: string, lines: string[]): boolean {
-  const denials = lines.filter((l) => NEGATION.test(l)).join(' ').toLowerCase()
+  // Also about the same book: "The Bhagavatam gives no age for her" once let through "The old stories never give her age".
+  const about = booksIn(claim)
+  const denials = lines.flatMap((l) => l.replace(/\[scene:[^\]]*\]\s*$/, '').split(/(?<=[.!?])\s+/))
+    .map((s) => s.replace(/^[^.!?:]{0,80}: /, ''))
+    .filter((s) => NEGATION.test(s) && (!booksIn(s).length || booksIn(s).some((b) => about.includes(b)))).join(' ').toLowerCase()
   if (!denials) return false
   const words = [...new Set(claim.toLowerCase().match(/[a-z]{3,}/g) ?? [])].filter((w) => !EMPTY.has(w))
   return words.filter((w) => denials.includes(w.slice(0, 5))).length * 2 >= words.length

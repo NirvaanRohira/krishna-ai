@@ -348,6 +348,8 @@ describe('lib/llm — resilience after model retirements', () => {
     expect(errorCode({ status: 404 })).toBe('ai_model')
     expect(errorCode({ status: 401 })).toBe('ai_auth')
     expect(errorCode({ status: 402 })).toBe('ai_quota')
+    expect(errorCode({ status: 403, message: '403 Budget limit exceeded (total limit).' })).toBe('ai_quota')
+    expect(errorCode({ status: 403 })).toBe('ai_auth')
     expect(errorCode({ status: 503 })).toBe('ai_unavailable')
     expect(errorCode({ isTimeout: true })).toBe('ai_timeout')
     expect(errorCode(new Error('boom'))).toBe('internal')

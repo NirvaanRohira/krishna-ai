@@ -120,6 +120,15 @@ describe('the check', () => {
     expect(read('The passages I have do not cover this.', '', [], 'none')).toBe(0)
   })
 
+  it('does not stretch what one book leaves out to all of them', () => {
+    const lib = ["Tradition, Radha's age: Older, in the telling many people know. The Bhagavatam does not name Radha, so it gives no age for her. [scene: People ask her age.]", 'Mahabharata, Bhishma: The Mahabharata names no woman whom Bhishma loved.']
+    const read = (reply: string, claim: string, n: number) =>
+      parseCheck(JSON.stringify({ lines: [{ n: 1, claim, by: [n], verdict: 'backed' }], answers: 'yes', softens: 'no' }), lib, reply)!.wrong.size
+    expect(read('The old stories never give her age, so no one can say from them.', 'The old stories do not give an age for Radha', 1)).toBe(1)
+    expect(read('The Bhagavatam never gives her age.', 'The Bhagavatam gives no age for Radha', 1)).toBe(0)
+    expect(read('The Gita never names a woman Bhishma loved.', 'The Gita names no woman Bhishma loved', 2)).toBe(1)
+  })
+
   it('cuts a reply into pieces and loses nothing', () => {
     const r = 'He sat. "Why?" he asked.\n\nNo one knew.\n<page ref="gita 1.47" title="T"><teaching>A. B.</teaching></page>'
     expect(pieces(r).join('')).toBe(r)

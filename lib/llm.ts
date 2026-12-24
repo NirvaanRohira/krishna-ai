@@ -437,6 +437,8 @@ export function errorCode(err: unknown): LLMErrorCode {
   if (e?.isTimeout) return 'ai_timeout'
   const s = e?.status
   if (s === 400 || s === 404) return 'ai_model'
+  // OpenRouter answers 403, not 402, once the key's own spending limit is used up.
+  if (s === 403 && /limit|budget/i.test(e?.message ?? '')) return 'ai_quota'
   if (s === 401 || s === 403) return 'ai_auth'
   if (s === 402 || s === 429) return 'ai_quota'
   if (typeof s === 'number' && s >= 500) return 'ai_unavailable'
