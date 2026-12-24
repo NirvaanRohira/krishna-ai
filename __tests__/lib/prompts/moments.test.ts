@@ -100,6 +100,8 @@ describe('stories in his voice', () => {
     const note = replyNote([], ask, false, true, 'texts')
     expect(note).toMatch(/Answer exactly what they asked, in your first sentence/)
     expect(note).toMatch(/Never make up a quote/)
+    expect(note).toMatch(/say so plainly first and do not soften it/)
+    expect(note).toMatch(/is a checked answer/)
     expect(note).toMatch(/never tell them something is not in the books/)
     expect(note).not.toMatch(/small concrete question/)
     expect(replyNote([], ask, true, true, 'texts')).toMatch(/Spoken reply[\s\S]*Never make up a quote[\s\S]*No <page>/)
