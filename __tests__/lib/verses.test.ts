@@ -41,12 +41,12 @@ describe('the verses Kanha can use', () => {
     for (const q of ['What does the Gita say about anger?', 'गीता क्या कहती है?', 'who is Uddhava?']) expect(asksAboutTexts(q), q).toBe(true)
     for (const q of [
       'Did Krishna marry Radha?', 'What did Krishna offer Karna before the war?', 'Tell me the story of Sudama.', 'How did Krishna die?', 'कर्ण की असली माँ कौन थी?',
-      'I want to know why Bhishma lay on arrows', 'Krishna ne Shishupal ko kyun maara?', 'Who wrote the Mahabharata?',
+      'I want to know why Bhishma lay on arrows', 'Krishna, were you ever afraid?', 'Why did you leave Vrindavan?', 'क्या आपको कभी डर लगा?', 'kya aapne kabhi jhooth bola?', 'Krishna ne Shishupal ko kyun maara?', 'Who wrote the Mahabharata?',
     ]) expect(asksAboutTexts(q), q).toBe(true)
     // The same names belong to people's own friends and family, and "Krishna" is who they are talking to.
     for (const q of [
       'My friend Karna stopped talking to me', 'मेरी बहन राधा मुझसे नाराज़ है', 'I had a fight with Radha', 'Krishna, what should I do about work?', 'Krishna, are you there?',
-      'Did Krishna take my father from me?', 'Sanjay is my boss',
+      'Did Krishna take my father from me?', 'Did you ever hear my prayers?', 'Why did you let my mother suffer?', 'Can you help?', 'Sanjay is my boss',
     ]) expect(asksAboutTexts(q), q).toBe(false)
     for (const q of ['My brother insulted my wife', 'मन शांत नहीं रहता', 'Mera breakup ho gaya']) expect(asksAboutTexts(q), q).toBe(false)
   })

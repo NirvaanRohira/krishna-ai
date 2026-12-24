@@ -96,10 +96,12 @@ const ABOUT_ME = /\b(i|i'm|my|mine|me|mera|meri|mere|mujhe|hamar[aei])\b|मे�
 const TELL_ME = /\b(tell|teach|give|show) me\b|\bcan i ask\b|\bi (want to know|wonder(ed)?|heard|read|was wondering)\b|\bmujhe (batao|bataiye|sunao)\b|मुझे (बताओ|बताइए|सुनाओ)/gi
 // "Did Krishna marry?", "How did Krishna die?", but not "Krishna, what should I do?"
 const ABOUT_KRISHNA = /\b(did|does|was|is|were|has|had|do) (lord |shri |sri )?(krishna|kanha)(?:'s)?\b(?! (real|there|here|listening|with me)\b)|\b(krishna|kanha)(?:'s|s)? (wife|wives|marriages?|childhood|birth|death|story|life|mother|father|parents|sons?|queens?|flute|brother|sister)\b|\bkrishna ne\b|कृष्ण (ने|की|के|का) /i
+// "Were you ever afraid?", "Why did you leave Vrindavan?": about Krishna in the stories, asked of him.
+const ASKS_HIM = /\b(did|have|had|were) you ever\b|\bwhy did(n't| not)? you\b.{0,20}\b(leave|choose|let|lift|kill|break|run|marry|fight|steal|stop|help|refuse|drive|curse)\b|\b(aap|tum)(ne|ko)?\b.{0,12}\bkabhi\b|(आप|तुम)(ने|को)?.{0,12}कभी/i
 
 const asksAboutPeople = (message: string): boolean => {
   const m = message.slice(0, 2000)
-  return !ABOUT_ME.test(m.replace(TELL_ME, '')) && (ABOUT_KRISHNA.test(m) || PEOPLE.test(m) || /\bmahabharata?\b|महाभारत/i.test(m))
+  return !ABOUT_ME.test(m.replace(TELL_ME, '')) && (ABOUT_KRISHNA.test(m) || ASKS_HIM.test(m) || PEOPLE.test(m) || /\bmahabharata?\b|महाभारत/i.test(m))
 }
 
 /** They are asking about the books, their stories or their people, not about their own life. */
