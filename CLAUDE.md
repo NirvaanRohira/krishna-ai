@@ -3,7 +3,7 @@
 Before building or editing **anything** (routes, DB, prompts, avatar, payments, tracking, marketing, mobile), load the general `ship-it-right` skill (`.claude/skills/ship-it-right/`) and meet its MUSTs. This project's scorecard against it is `docs/SHIP_STATUS.md`: update it when you close a gap.
 
 Always:
-- The AI is **not God and not Krishna**. Krishna's figure is an artistic, AI-animated depiction. Never weaken that framing in guardrails or UI: the labels, the consent box, and the plain "I am an AI" when someone sincerely asks. Since 24 Dec 2026 (the owner's decision) replies are written **in Krishna's voice, first person**; that voice still never claims powers over the person, promises, commands in God's name or blames karma (`lib/prompts/system_v4.ts`, `docs/REPLY_STYLE.md`).
+- The AI is **not God and not Krishna**. Krishna's figure is an artistic, AI-animated depiction. Never weaken that framing in guardrails or UI: the labels, the consent box, and the plain "I am an AI" when someone sincerely asks. Since 24 Dec 2026 (the owner's decision) replies are written **in Krishna's voice, first person**; that voice still never claims powers over the person, promises, commands in God's name or blames karma (`lib/prompts/system_v5.ts`, `docs/REPLY_STYLE.md`).
 - Use the user-scoped Supabase client with RLS. The service-role key is only used in `app/api/account/delete`, `app/api/cron` and `app/api/payments/*` (see `lib/supabase-admin.ts`).
 - Validate inputs on the server. Never trust client-sent history, IDs or prices. Never return internal error text.
 - Keep the static system prompt first in every LLM prompt (prompt caching). Cap the size of every paid call.

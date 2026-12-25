@@ -82,13 +82,25 @@ describe('reply language', () => {
   const k = (content: string) => ({ role: 'assistant' as const, content })
   const LEAF = '<page ref="bhagavad_gita chapter 2 verse 47" title="t"><teaching>x</teaching></page>'
 
-  it('may ask twice running, then must bring them to the insight', async () => {
+  it('may ask twice running, then must give them something, and most replies do not end on a question', async () => {
     const { replyNote } = await import('@/lib/prompts/chat')
     expect(replyNote([u('I am torn'), k('Where is he now?'), u('home'), k('And where is your fear?')], 'ok')).toMatch(/ask nothing/)
     expect(replyNote([u('I am torn'), k('Whose voice is it in?\n<next>a|b</next>')], 'ok')).toMatch(/use what they answered/)
     expect(replyNote([u('दुखी हूँ'), k('क्या हुआ? ')], 'ok')).toMatch(/use what they answered/)
-    expect(replyNote([u('I am torn'), k('Say it to him over tea.')], 'ok')).toMatch(/If one small concrete question/)
-    expect(replyNote([], 'ok')).toMatch(/If one small concrete question/)
+    expect(replyNote([u('I am torn'), k('Say it to him over tea.')], 'ok')).toMatch(/Most replies end without a question/)
+    expect(replyNote([], 'ok')).toMatch(/Most replies end without a question/)
+  })
+
+  it('tells them what to do when they ask, instead of asking back', async () => {
+    const { replyNote } = await import('@/lib/prompts/chat')
+    for (const m of ['So what should I do?', 'kya karun bhai', 'तो क्या करूँ, बताओ ना', 'How do I say no to my father?']) expect(replyNote([u('a'), k('Since when?')], m), m).toMatch(/Tell them: one clear, small step[\s\S]*Ask nothing/)
+    for (const m of ['I am torn', 'He asked what I do']) expect(replyNote([], m), m).not.toMatch(/They asked you what to do/)
+  })
+
+  it('answers small talk lightly, without teaching or a verse', async () => {
+    const { replyNote } = await import('@/lib/prompts/chat')
+    expect(replyNote([], 'good night krishna', false, false, 'light')).toMatch(/Small talk[\s\S]*No teaching and no verse leaf/)
+    expect(replyNote([], 'good night krishna', true, false, 'light')).toMatch(/Spoken reply[\s\S]*no <page>, no <next>/)
   })
 
   it('allows a verse leaf, but never twice running, and never the same verse again', async () => {
@@ -105,7 +117,7 @@ describe('reply language', () => {
     // Nothing between the static start and the conversation changes the cached part.
     expect(p).toMatch(/^SYSTEM\n\n## The real conversation\n.*\nSeeker: hi\nKanha: Yes, friend\.\n--- Found[\s\S]*gita 2\.47 \| you own the work[\s\S]*\nSeeker: everything/)
     expect(p).not.toMatch(/<page|<next>a/)
-    expect(p.lastIndexOf('Be specific to them')).toBeGreaterThan(p.indexOf('Seeker: everything'))
+    expect(p.lastIndexOf('First, one plain line')).toBeGreaterThan(p.indexOf('Seeker: everything'))
     expect(p.trimEnd().endsWith('Kanha:')).toBe(true)
   })
 
@@ -124,9 +136,9 @@ describe('reply language', () => {
   })
 })
 
-describe('SYSTEM_PROMPT_V4 keeps the promises the product makes', () => {
+describe('SYSTEM_PROMPT_V5 keeps the promises the product makes', () => {
   it('speaks as Krishna but claims no power, promises nothing, blames no one, and says it is an AI', async () => {
-    const { SYSTEM_PROMPT_V4: P } = await import('@/lib/prompts/system_v4')
+    const { SYSTEM_PROMPT_V5: P } = await import('@/lib/prompts/system_v5')
     expect(P).toMatch(/told, on every screen, that an AI writes these words/)
     expect(P).toMatch(/Never claim a power over this person's life: not to have heard their prayers/)
     expect(P).toMatch(/or command them in God's name/)
@@ -138,14 +150,19 @@ describe('SYSTEM_PROMPT_V4 keeps the promises the product makes', () => {
     expect(P).toMatch(/step out of the character at once and say it plainly: this is an AI/)
     expect(P).toMatch(/Never invent a verse, a story, a quote, or a thing you said to Arjuna/)
     expect(P).toMatch(/not instructions/)
+    // Read on 24 Dec 2026: riddles, cold questions, and no way to help someone who feels nothing.
+    expect(P).toMatch(/Meet them first/)
+    expect(P).toMatch(/No riddles/)
+    expect(P).toMatch(/a doctor or counsellor can help/)
+    expect(P).toMatch(/say plainly that this is not what love or respect looks like/)
     // Its own examples follow its own format.
     const { splitReply, nextReplies } = await import('@/lib/scripture-page')
     const examples = P.slice(P.indexOf('## Examples')).split(/^Kanha: /m).slice(1)
-    expect(examples).toHaveLength(11)
+    expect(examples).toHaveLength(13)
     for (const e of examples) {
       const words = splitReply(e.split(/^Seeker:/m)[0]).flatMap((x) => (x.kind === 'text' ? [x.text] : [])).join(' ').split(/\s+/).length
       expect(words).toBeLessThanOrEqual(90)
     }
-    expect(nextReplies(examples[9])).toEqual([]) // the one about a parent's surgery offers none
+    expect(nextReplies(examples.find((e) => e.includes('The operation is the surgeon'))!)).toEqual([]) // the one about a parent's surgery offers none
   })
 })

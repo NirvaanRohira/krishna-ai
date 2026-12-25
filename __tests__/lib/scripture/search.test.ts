@@ -118,6 +118,13 @@ describe('understand', () => {
     expect(await understand('Kal se gym pakka yaar', [])).toEqual({ kind: 'light', search: '' })
   })
 
+  it('answers a greeting without a search or a model call, and never mistakes a trouble for one', async () => {
+    vi.mocked(classify).mockClear()
+    for (const m of ['hey', 'Good night Krishna', 'jai shri krishna 🙏', 'thanks dost!', 'नमस्ते कान्हा', "I'm bored"]) expect(await understand(m, []), m).toEqual({ kind: 'light', search: '' })
+    expect(classify).not.toHaveBeenCalled()
+    for (const m of ['hey, my father is ill', "I'm bored of my marriage", 'high fees again', 'Thanks to him I lost my job']) expect((await understand(m, [])).kind, m).toBe('heart')
+  })
+
   it('takes a question about their own karma for one about their life, whatever the small model says', async () => {
     vi.mocked(classify).mockResolvedValue('{"kind":"texts","search":"Whether karma punishes a person who has done wrong."}')
     const h = [{ role: 'user' as const, content: 'I cheated on my girlfriend' }, { role: 'assistant' as const, content: 'Does she know?' }]

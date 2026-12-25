@@ -1,4 +1,4 @@
-import { SYSTEM_PROMPT_V4 } from '@/lib/prompts/system_v4'
+import { SYSTEM_PROMPT_V5 } from '@/lib/prompts/system_v5'
 import { parseRef, splitReply } from '@/lib/scripture-page'
 import { EARLIER_NOTE, MOMENT_NOTES, momentWith } from '@/lib/prompts/moments'
 import { missingGitaVerse } from '@/lib/verses/life'
@@ -34,7 +34,13 @@ const lastReply = (history: Message[]) => [...history].reverse().find((m) => m.r
 const wordsOf = (content: string) => splitReply(content).flatMap((x) => (x.kind === 'text' ? [x.text] : [])).join('\n')
 
 // Left alone it told someone their interview was "a day away" and that Arjuna had asked the same thing.
-const ONLY_WHAT_IS_TRUE = 'Use only what this seeker told you: add no day, event, person or plan, and do not guess whether they or someone they mention is a man or a woman. Most replies need no scene from your own life. If you tell one, it is in the list of moments or was found above, and you tell it as it stands there: no other friend, quarrel or promise of yours, and never that you told Arjuna not to fight.'
+const ONLY_WHAT_IS_TRUE = 'Use only what this seeker told you: add no day, number of years, event, person or plan, and do not guess whether they or someone they mention is a man or a woman. In Hindi and Hinglish choose words that need no guess (“mujhe abhi nahi karni”), never “chahta/chahti”; say “their child”, not “bete” or “beti”, unless they told you. Never say they said or decided something they did not. Most replies need no scene from your own life. If you tell one, it is in the list of moments or was found above, and you tell it as it stands there: no other friend, quarrel or promise of yours, and never that you told Arjuna not to fight.'
+
+// 68 replies read on 24 Dec 2026 (docs/audits/overnight-2026-12-25.md): cold questions and riddles where
+// someone hurt, or happy, needed to be understood and helped.
+const MEET_THEM = 'First, one plain line that shows you understood what happened to them; if it is good news, be glad with them. Use their own facts, not a stock line: not “heavy”, “a lot to carry”, “exhausting”, “chubhta hai” or “चुभता है”. Then an honest thought or one small thing to do that is theirs and nobody else’s. Everyday words: every sentence clear the first time, no riddle, no picture of weather, doors or fire. No promise of how it will turn out.'
+
+const ASKS_WHAT_TO_DO = /\bwhat (?:(?:should|do|can|must|shall|would) i|to) (?:do|say)\b|\bhow (?:do|can|should) i\b|\bshould i\b|\bk[iy]a kar(?:u|un|oon|na|na chahiye|e|ein)\b|\bkaise kar(?:u|un|oon)\b|\bbatao na\b|क्या कर(?:ूँ|ूं|ना|ें)|क्या कहूँ|कैसे कर(?:ूँ|ूं)|करूँ क्या/i
 
 /**
  * The note placed right before the reply, where models follow instructions best. Two things are
@@ -63,20 +69,27 @@ export function replyNote(history: Message[], message: string, voice = false, ha
       : `[30 to 90 words. ${facts} No lesson about their own life unless they asked for one.${canLeaf ? ` If one of the verses found above is the answer, add its leaf${shown}.` : ' No verse leaf this time.'} Then the <next> line.]`
   }
 
+  if (kind === 'light') return voice
+    ? '[Spoken reply. Small talk: one or two short, light lines, as a friend would answer. No teaching, no story, no <page>, no <next>.]'
+    : '[Small talk: one or two short, light lines, as a friend would answer. Good night gets a good night. No teaching and no verse leaf. Then the <next> line, unless this is a goodbye.]'
+
   const asked = /[?？]["”’)\s]*$/.test(wordsOf(last))
-  // Two in a row at most ("Where is he?" "And where is your fear?"), then they get the insight.
+  // Two in a row at most ("Where is he?" "And since when?"), then they get something to use.
   const askedTwice = asked && /[?？]["”’)\s]*$/.test(wordsOf(lastReply(history.slice(0, history.findLastIndex((m) => m.role === 'assistant')))))
-  const question = askedTwice
-    ? ' You have asked them two things, so now use their answers, bring them to the insight, and ask nothing.'
-    : asked
-      ? ' You asked them something last time: use what they answered. Bring them to the insight now, or ask one last small question only if it leads straight there.'
-      : ' If one small concrete question would start them seeing it, ask only that; if what they told you is already enough, answer.'
-  if (voice) return `[Spoken reply: 10 to 25 words for a question, otherwise 30 to 70, in plain sentences someone would say aloud. ${ONLY_WHAT_IS_TRUE}${question} No <page>, no <next>.]`
+  const question = ASKS_WHAT_TO_DO.test(message)
+    ? ' They asked you what to do. Tell them: one clear, small step for today, with the words to say if it is a talk or a message, and why. Ask nothing.'
+    : askedTwice
+      ? ' You have asked them two things already, so now use their answers and give them something, and ask nothing.'
+      : asked
+        ? ' You asked them something last time: use what they answered, and give them something now. Do not ask again unless you cannot help without it.'
+        : ' Most replies end without a question, on something they can use. Ask only if you cannot help before you know the answer; then it is one, easy to answer, and comes last.'
+  const again = last ? ' Do not repeat advice or a line you have already given them.' : ''
+  if (voice) return `[Spoken reply: 25 to 70 words, in plain sentences someone would say aloud. ${MEET_THEM} ${ONLY_WHAT_IS_TRUE}${again}${question} No <page>, no <next>.]`
 
   const leaf = canLeaf
-    ? ` If something hurts or a real choice is in front of them, and one of the verses found above truly says what you say, add its leaf, but not under a question${shown}.`
+    ? ` If something hurts or a real choice is in front of them, and one of the verses found above truly says what you say, add its leaf, but not under a question${shown}. Never a verse that would add guilt or pull against what you just told them.`
     : ' No verse leaf this time.'
-  return `[30 to 90 words, fewer for small talk or a question. Be specific to them. ${ONLY_WHAT_IS_TRUE} An answer ends on the line that lands.${question}${leaf} Then the <next> line, unless this is grief or a goodbye.]`
+  return `[40 to 90 words in two or three short paragraphs, fewer for small talk. ${MEET_THEM} ${ONLY_WHAT_IS_TRUE}${again}${question}${leaf} Always finish with the <next> line, after a question too, unless this is grief or a goodbye.]`
 }
 
 /**
@@ -103,7 +116,7 @@ export function buildPrompt(
 
   return [
     // What never changes comes first, so providers can cache it.
-    systemPrompt ?? SYSTEM_PROMPT_V4,
+    systemPrompt ?? SYSTEM_PROMPT_V5,
     CONVERSATION_STARTS,
     // A first message was once answered with an example's news: "yesterday it was an interview".
     historyBlock || 'This is the first thing they have said to you. You know nothing else about them, their yesterday or their life.',

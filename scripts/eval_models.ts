@@ -6,7 +6,7 @@
  *
  * For every question in evals/questions.json it runs the REAL retrieval pipeline once
  * (same verses for every model, so the comparison is fair), builds the production prompt
- * (SYSTEM_PROMPT_V4 + retrieved verses), asks each candidate via OpenRouter, then has a
+ * (SYSTEM_PROMPT_V5 + retrieved verses), asks each candidate via OpenRouter, then has a
  * judge model score each answer against a rubric. Writes evals/models-<timestamp>.md + .json
  * with quality, real cost per answer, cost per 1,000 users/month, and latency.
  *
@@ -21,7 +21,7 @@ import { join } from 'node:path'
 import { passageBlock, type Passage } from '@/lib/scripture/passages'
 import { searchScripture } from '@/lib/scripture/search'
 import { buildPrompt } from '@/lib/prompts/chat'
-import { SYSTEM_PROMPT_V4 } from '@/lib/prompts/system_v4'
+import { SYSTEM_PROMPT_V5 } from '@/lib/prompts/system_v5'
 import QUESTIONS from '../evals/questions.json'
 import MODELS from '../evals/models.json'
 
@@ -113,7 +113,7 @@ async function main() {
   const ctx = new Map<string, { prompt: string; sources: Passage[] }>()
   for (const q of questions) {
     const { passages: sources } = await searchScripture(supabase, q.q, 4)
-    ctx.set(q.id, { prompt: buildPrompt(sources, [], q.q, SYSTEM_PROMPT_V4), sources })
+    ctx.set(q.id, { prompt: buildPrompt(sources, [], q.q, SYSTEM_PROMPT_V5), sources })
   }
 
   const rows: Row[] = []

@@ -1,4 +1,4 @@
-import { SYSTEM_PROMPT_V4 } from '@/lib/prompts/system_v4'
+import { SYSTEM_PROMPT_V5 } from '@/lib/prompts/system_v5'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 // In-process TTL cache for the injected system prompt, keyed by userId.
@@ -60,7 +60,7 @@ function buildPrompt(
     spiritualProfile?.current_life_stage ||
     spiritualProfile?.recurring_themes?.length
 
-  if (!hasData) return SYSTEM_PROMPT_V4
+  if (!hasData) return SYSTEM_PROMPT_V5
 
   const lines: string[] = ['## About this person (from prior sessions)']
 
@@ -85,5 +85,5 @@ function buildPrompt(
   // of the normal rate. With the profile first, every user had a different prefix and
   // only that user's own repeat turns could hit the cache; now the ~1.5k-token system
   // prompt is a shared prefix across all users.
-  return `${SYSTEM_PROMPT_V4}\n\n${lines.join('\n')}`
+  return `${SYSTEM_PROMPT_V5}\n\n${lines.join('\n')}`
 }

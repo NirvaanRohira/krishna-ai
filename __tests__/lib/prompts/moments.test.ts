@@ -91,7 +91,7 @@ describe('stories in his voice', () => {
   it('come from a fixed list, with nothing added', () => {
     const prompt = buildPrompt([], [], 'tell me a story from your childhood')
     expect(prompt).toContain('## Moments you lived')
-    expect(prompt).toMatch(/Add no scene, speech or detail of your own/)
+    expect(prompt).toMatch(/Add no scene, speech, feeling or detail of your own/)
     expect(prompt).toMatch(/beta or बेटा/)
   })
 
