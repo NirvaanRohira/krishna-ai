@@ -24,13 +24,16 @@ const NAMES = `
   Sukanya Syamantaka Taittiriya Takshaka Trinavarta Trishanku Trivakra Ucchaihshravas Uddhav Uddhava Ulupi Upanishad
   Upanishads Urvashi Ushanas Uttara Vaishampayana Vaivarta Vajashravasa Valmiki Vamana Varuna Vasudeva Vasuki Vasus
   Vedanta Vedas Vichitravirya Vidura Vijaya Vikarna Virabhadra Virata Vishnu Vishnuyashas Vivasvan Vrindavan Vrishaketu
+  Duhshala Ambika Ambalika Varanavata Khandavaprastha Devavrata Parashara Kripacharya Kripi Sairandhri Yuyutsu
+  Mahaprasthana Svargarohana Sudarshana Jagannath Holika Chaturdashi Balabhadra Santarana Jyotisar Yajur Atharva
+  Chandogya Uddalaka Shvetaketu Brihadaranyaka Sutras
   Vrishnis Vritra Vyasa Vyoma Yadava Yadavas Yakshas Yamuna Yashoda Yayati Yogamaya Yudhishthira
 `.trim().split(/\s+/)
 
 // These are also ordinary words in Hinglish ("bana", "jara", "karna"), so they count only with a capital.
 const SHORT = `
   Karna Agni Amba Anga Bali Bana Diti Gaya Gita Isha Jara Jaya Kali Kena Kuru Manu Meru Naga Nara Nimi Puru Ram Rama Sama
-  Sati Sita Suta Uma Usha Vena Yama Yuga
+  Sati Sita Suta Uma Usha Vayu Vena Yama Yuga
 `.trim().split(/\s+/)
 
 // People drop the last a: Arjun, Bhishm.

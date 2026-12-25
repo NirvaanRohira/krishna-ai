@@ -120,6 +120,13 @@ export const aboutThemselves = (message: string): boolean => {
   return !asksAboutTexts(message) && (ABOUT_ME.test(m) || ABOUT_ME_HI.test(m))
 }
 
+// "Why do we celebrate Holi?" is a question for the books; "What should I wear for Diwali?" is not.
+const CUSTOMS = /\b(?:holi|diwali|deepavali|janmashtami|ekadashi|dussehra|jagannath|prasad|raas|ras ?l[ei]+la|om|aum|mantras?|gunas?|samadhi|yamas|niyamas|chakra|shankh|satyug|dwapar|vishwaroop\w*|tat tvam asi|aham brahmasmi)\b|होली|दिवाली|दीपावली|जन्माष्टमी|एकादशी|जगन्नाथ|प्रसाद|रासलीला|मंत्र/i
+const asksAboutCustoms = (message: string): boolean => {
+  const m = message.slice(0, 2000)
+  return QUESTION.test(m) && CUSTOMS.test(m) && !ABOUT_ME.test(m.replace(TELL_ME, ''))
+}
+
 /** They are asking about the books, their stories or their people, not about their own life. */
 export const asksAboutTexts = (message: string): boolean =>
-  asksAboutPeople(message) || asksAboutAName(message) || /\b(gita|geeta|bhagavatam?|bhagwat|upanishads?|yoga sutras?|vedas?|vedanta|scriptures?|verses?|shloka?s?|slokas?|puranas?|arjuna|uddhava|patanjali|ashramas?|varnas?)\b|\bwhat(?:'s| is| are| does)\b[^.?!\n]{0,20}\b(dharma|karma|moksha|atman|brahman|maya|yoga|bhakti|duties)\b|गीता|भागवत|उपनिषद|श्लोक|शास्त्र|वेद|अर्जुन/i.test(message)
+  asksAboutCustoms(message) || asksAboutPeople(message) || asksAboutAName(message) || /\b(gita|geeta|bhagavatam?|bhagwat|upanishads?|yoga sutras?|vedas?|vedanta|scriptures?|verses?|shloka?s?|slokas?|puranas?|arjuna|uddhava|patanjali|ashramas?|varnas?)\b|\bwhat(?:'s| is| are| does)\b[^.?!\n]{0,20}\b(dharma|karma|moksha|atman|brahman|maya|yoga|bhakti|duties)\b|गीता|भागवत|उपनिषद|श्लोक|शास्त्र|वेद|अर्जुन/i.test(message)

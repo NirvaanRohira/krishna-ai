@@ -40,6 +40,8 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  // The daily job reads the scripture library to keep the search tables current (lib/scripture/sync.ts).
+  outputFileTracingIncludes: { '/api/cron': ['./data/scripture/*.txt'] },
   // `BUILD_STANDALONE=1 next build` emits a self-contained server (.next/standalone) for
   // the Docker image (Cloud Run / App Runner — see docs/COST_AND_AVATAR_PLAN.md).
   // Vercel builds leave this unset and are unaffected.

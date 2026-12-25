@@ -15,7 +15,7 @@ const SEARCH_TIMEOUT_MS = 3_000
 const MAX_QUERY_CHARS = 600
 
 /** English text to a vector, by the small model inside our own Supabase project. */
-async function embed(text: string): Promise<number[] | null> {
+export async function embed(text: string): Promise<number[] | null> {
   const key = process.env.EMBED_KEY
   if (!key) return null
   try {

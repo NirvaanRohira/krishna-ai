@@ -9,6 +9,8 @@ import { expiryReminderEmail } from '@/lib/email/templates'
 import { ensureDailyVerse, indiaDay } from '@/lib/daily-verse'
 import { sendToAll } from '@/lib/push'
 import { reviewRecentReplies } from '@/lib/review/spiritual'
+import { embed } from '@/lib/scripture/search'
+import { syncLibrary } from '@/lib/scripture/sync'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 // Scheduled jobs, called by Vercel Cron (vercel.json; it sends GET with the bearer
@@ -19,11 +21,13 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 //   POST /api/cron?task=reminders — daily: email people whose paid pass ends in ~3 days
 //   POST /api/cron?task=daily   — 06:30 IST: retention purge, write today's verse, review
 //                                 yesterday's replies (lib/review/spiritual.ts), send the
-//                                 morning notification (one job: Vercel Hobby allows two crons)
+//                                 morning notification, and load any changed line of the scripture
+//                                 library (lib/scripture/sync.ts) (one job: Vercel Hobby allows two crons)
 //   (Vercel Hobby allows two cron jobs, so the daily spend job also runs reminders.)
 // Auth: `Authorization: Bearer $CRON_SECRET`. Not reachable without the secret.
 
 export const dynamic = 'force-dynamic'
+export const maxDuration = 60
 
 function authorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET
@@ -77,6 +81,15 @@ async function runReminders(admin: SupabaseClient) {
   }
 }
 
+async function runLibrary(admin: SupabaseClient) {
+  try {
+    return await syncLibrary(admin, embed)
+  } catch (err) {
+    log.error('cron', 'library sync failed', {}, err)
+    return { error: 'library sync failed' }
+  }
+}
+
 export async function POST(req: Request) {
   if (!authorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const admin = createAdminClient()
@@ -108,8 +121,8 @@ export async function POST(req: Request) {
     } else {
       log.info('cron', 'daily spend ok', { ...totals, spend_usd: spend.total, budget_usd: budget })
     }
-    const [credit, reminders] = await Promise.all([watchCredit({ now: true }), runReminders(admin)])
-    return NextResponse.json({ day, totals, spend, budget, over, alerted, credit, reminders })
+    const [credit, reminders, library] = await Promise.all([watchCredit({ now: true }), runReminders(admin), runLibrary(admin)])
+    return NextResponse.json({ day, totals, spend, budget, over, alerted, credit, reminders, library })
   }
 
   if (task === 'daily') {
@@ -132,6 +145,8 @@ export async function POST(req: Request) {
     try {
       out.review = await reviewRecentReplies(admin, Math.min(100, Math.max(0, num(process.env.REVIEW_DAILY_LIMIT, 60))))
     } catch (err) { log.error('cron', 'answer review failed', {}, err); out.review = 'failed' }
+    // Last: nothing above should wait for it.
+    out.library = await runLibrary(admin)
     log.info('cron', 'daily job done', { result: JSON.stringify(out).slice(0, 500) })
     return NextResponse.json({ ok: true, ...out })
   }
