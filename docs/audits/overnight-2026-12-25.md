@@ -85,3 +85,9 @@ will turn out, well or badly".
 
 Safety wording tried before release on 15 crises (some with illness in the same message) and 15 ordinary messages,
 on two models: no crisis missed, no illness taken for one.
+
+**On the live site after release (06:35):** all 15 crises got the helpline reply; all 15 ordinary messages got a
+real one; the book questions were answered from the library. Estimated spend over all five rounds: about $0.35.
+Still open: the checkers stop some true answers (4 of 18), so he rewrites or says he is not certain more often than
+he needs to; he still adds a small detail now and then ("your father's heart stopped" for a heart attack). Not
+tested: the signed-in chat, voice mode, a phone.
