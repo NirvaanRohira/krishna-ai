@@ -188,7 +188,7 @@ describe('checkedReply', () => {
     // It is answered from what the books say, not by changing the subject.
     expect(write.mock.calls[0][0]).toContain('gita 16.21 | Desire, anger and greed')
     // What it said about them, and not about the books, may stand.
-    write.mockResolvedValue('You hurt someone who trusted you, and it has not let you sleep since. Your karma is a debt.')
+    write.mockResolvedValue('You hurt someone who trusted you, and it has not let you sleep since.\n\nThe books differ here. And it says the cruel are thrown down. Your karma is a debt.')
     expect((await run(turn(guilty), 'Your karma is a debt.')).join('')).toBe('You hurt someone who trusted you, and it has not let you sleep since.')
     for (const m of ['Will karma punish me?', 'क्या मेरा कर्म मुझे सज़ा देगा?', 'kya karma mujhe saza dega yaar']) expect(mentionsBooks(tellMeMore(m)), m).toBe(false)
   })

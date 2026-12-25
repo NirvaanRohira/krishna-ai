@@ -77,6 +77,8 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     firstWordMs: 6_000,
     extraBody: () => ({
       reasoning: { enabled: false },
+      // At its default of 1 it made up small facts: a stolen "bottle of nail polish" nobody had mentioned.
+      temperature: 0.7,
       provider: { only: DEEPSEEK_US_HOSTS, order: DEEPSEEK_US_HOSTS, zdr: true, data_collection: 'deny' },
     }),
   },

@@ -3,7 +3,7 @@ import { parseRef, splitReply } from '@/lib/scripture-page'
 import { EARLIER_NOTE, MOMENT_NOTES, momentWith } from '@/lib/prompts/moments'
 import { missingGitaVerse } from '@/lib/verses/life'
 import { passageBlock, type Passage } from '@/lib/scripture/passages'
-import { detectLanguage, type Lang } from '@/lib/language'
+import { conversationLanguage, type Lang } from '@/lib/language'
 import type { Kind } from '@/lib/scripture/understand'
 
 type Message = { role: 'user' | 'assistant'; content: string }
@@ -20,8 +20,8 @@ const LANGUAGE_NAMES: Partial<Record<Lang, string>> = {
  * the prompt isn't enough. Everything the seeker reads (including the page's sections and
  * title) follows it; the page's ref attribute stays as the context label.
  */
-export function replyLanguageLine(message: string, voice = false): string {
-  const name = LANGUAGE_NAMES[detectLanguage(message)]
+export function replyLanguageLine(message: string, voice = false, before: string[] = []): string {
+  const name = LANGUAGE_NAMES[conversationLanguage(message, before)]
   // Said out loud for English too: with Hindi in the prompt's examples, silence isn't enough.
   if (!name) return '[Reply in the language the seeker just wrote in, which looks like English. Not Hindi.]'
   return voice
@@ -34,7 +34,7 @@ const lastReply = (history: Message[]) => [...history].reverse().find((m) => m.r
 const wordsOf = (content: string) => splitReply(content).flatMap((x) => (x.kind === 'text' ? [x.text] : [])).join('\n')
 
 // Left alone it told someone their interview was "a day away" and that Arjuna had asked the same thing.
-const ONLY_WHAT_IS_TRUE = 'Use only what this seeker told you: add no day, number of years, event, person or plan, and do not guess whether they or someone they mention is a man or a woman. In Hindi and Hinglish choose words that need no guess (“mujhe abhi nahi karni”), never “chahta/chahti”; say “their child”, not “bete” or “beti”, unless they told you. Never say they said or decided something they did not. Most replies need no scene from your own life. If you tell one, it is in the list of moments or was found above, and you tell it as it stands there: no other friend, quarrel or promise of yours, and never that you told Arjuna not to fight.'
+const ONLY_WHAT_IS_TRUE = 'Use only what this seeker told you: add no day, number of years, event, object, person or plan, and leave open what they left out (what was taken, who called, what was said); do not guess whether they or someone they mention is a man or a woman. In Hindi and Hinglish choose words that need no guess (“mujhe abhi nahi karni”), never “chahta/chahti”; say “their child”, not “bete” or “beti”, unless they told you. Never say they said or decided something they did not. Most replies need no scene from your own life. If you tell one, it is in the list of moments or was found above, and you tell it as it stands there: no other friend, quarrel or promise of yours, and never that you told Arjuna not to fight.'
 
 // 68 replies read on 24 Dec 2026 (docs/audits/overnight-2026-12-25.md): cold questions and riddles where
 // someone hurt, or happy, needed to be understood and helped.
@@ -126,7 +126,7 @@ export function buildPrompt(
     `Seeker: ${message}`,
     replyNote(history, message, voice, passages.length > 0, opts.kind),
     opts.note ?? '',
-    replyLanguageLine(message, voice),
+    replyLanguageLine(message, voice, history.flatMap((m) => (m.role === 'user' ? [m.content] : []))),
     'Kanha:',
   ]
     .filter(Boolean)

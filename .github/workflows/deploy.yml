@@ -30,3 +30,12 @@ jobs:
         env:
           VERCEL_ORG_ID: team_HDBMNUIArjREK3pj3ICvECjZ
           VERCEL_PROJECT_ID: prj_4ZH8xAD96U1XNx7QXpeRCgzliSEb
+
+      # Changed lines of data/scripture go into the search tables with the release that carries them.
+      # If this fails the site is still fine: the same job runs every night.
+      - name: Load library changes
+        continue-on-error: true
+        run: vercel crons run "/api/cron?task=library" --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: team_HDBMNUIArjREK3pj3ICvECjZ
+          VERCEL_PROJECT_ID: prj_4ZH8xAD96U1XNx7QXpeRCgzliSEb

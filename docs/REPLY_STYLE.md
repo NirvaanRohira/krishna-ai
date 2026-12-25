@@ -79,7 +79,7 @@ twice in a conversation.
 
 **Where verses come from: search by meaning.** The corpus (`krishna_corpus`) is 15,313 passages of bare
 Sanskrit, so searching it with someone's worries returned obscure lines. Kanha now searches a
-library of plain meanings in our own words (`data/scripture/*.txt`): 1,531 passages under 272 parent scenes.
+library of plain meanings in our own words (`data/scripture/*.txt`): 1,532 passages under 272 parent scenes.
 
 - **Covered verse by verse:** the Gita (all 700 verses), the Yoga Sutras and eight Upanishads.
   **The Bhagavatam** is covered chapter by chapter, plus about 60 well-known verses, not its 14,062 verses one by one.

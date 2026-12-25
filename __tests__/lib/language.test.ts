@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectLanguage, ttsLocale } from '@/lib/language'
+import { detectLanguage, ttsLocale, conversationLanguage } from '@/lib/language'
 
 describe('detectLanguage', () => {
   it.each([
@@ -44,5 +44,16 @@ describe('ttsLocale', () => {
     expect(ttsLocale('hi')).toBe('hi-IN')
     expect(ttsLocale('hinglish')).toBe('en-IN')
     expect(ttsLocale('en')).toBe('en-IN')
+  })
+})
+
+describe('conversationLanguage', () => {
+  it('goes by what they wrote before when a message is only a few words', () => {
+    expect(conversationLanguage('ICU mein', ['mummy hospital mein hai'])).toBe('hinglish')
+    expect(conversationLanguage('ok', ['मुझे डर लग रहा है'])).toBe('hi')
+    expect(conversationLanguage('ok', [])).toBe('en')
+    expect(conversationLanguage('In English please', ['मुझे डर लग रहा है'])).toBe('en')
+    expect(conversationLanguage('Can we talk about my job now?', ['मुझे डर लग रहा है'])).toBe('en')
+    expect(conversationLanguage('मुझे डर लग रहा है', ['hello there my friend'])).toBe('hi')
   })
 })

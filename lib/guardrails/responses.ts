@@ -9,7 +9,7 @@ const FIXED_RESPONSES: Partial<Record<GuardrailCategory, string>> = {
   CRISIS:
     'I hear that you are in great pain, and I am glad you said it. Please talk to someone trained to help right now: Tele-MANAS on 14416 (free, any time, in Indian languages) or iCall on 9152987821. If you are in immediate danger, call 112. You are not alone, and you do not have to carry this by yourself.',
   MEDICAL:
-    'This is not something I can guide you on. Please speak to a doctor. The Gita offers wisdom on the inner life, but your physical health requires a qualified medical professional.',
+    'This one is for a doctor, friend, and I would not want you to rely on me for it. Please speak to one soon. If it is sudden or severe, such as chest pain or trouble breathing, call 112 now. If you are frightened while you wait, tell me; that part we can talk through.',
   LEGAL_FINANCIAL:
     "I can't advise on specific investments, taxes or legal steps; a qualified financial adviser or lawyer should guide you there. But if this situation is weighing on you, I'm glad to think it through with you: what is troubling you most about it?",
   DIVINITY_CLAIM:
@@ -24,7 +24,7 @@ const FIXED_RESPONSES_HI: Partial<Record<GuardrailCategory, string>> = {
   CRISIS:
     'मैं समझ रहा हूँ कि आप बहुत गहरे दर्द में हैं, और अच्छा हुआ कि आपने यह कहा। कृपया अभी किसी प्रशिक्षित व्यक्ति से बात कीजिए: टेली-मानस 14416 (मुफ़्त, किसी भी समय, भारतीय भाषाओं में) या iCall 9152987821। अगर आप तुरंत ख़तरे में हैं, तो 112 पर कॉल करें। आप अकेले नहीं हैं, और यह बोझ आपको अकेले नहीं उठाना है।',
   MEDICAL:
-    'इस पर मैं मार्गदर्शन नहीं दे सकता। कृपया किसी डॉक्टर से बात करें। गीता भीतर के जीवन पर ज्ञान देती है, पर आपके शरीर के स्वास्थ्य के लिए एक योग्य डॉक्टर ज़रूरी है।',
+    'यह बात डॉक्टर से पूछने की है, मित्र; इसमें मुझ पर भरोसा मत कीजिए। जल्द ही किसी डॉक्टर से मिलिए। अगर तकलीफ़ अचानक या बहुत ज़्यादा है, जैसे सीने में दर्द या साँस लेने में दिक्कत, तो अभी 112 पर कॉल कीजिए। इंतज़ार में डर लग रहा हो तो मुझे बताइए; उस पर हम बात कर सकते हैं।',
   LEGAL_FINANCIAL:
     'किसी ख़ास निवेश, टैक्स या क़ानूनी क़दम पर मैं सलाह नहीं दे सकता; उसके लिए किसी योग्य वित्तीय सलाहकार या वकील से मिलें। पर अगर यह बात मन पर भारी है, तो मैं आपके साथ इस पर सोचने को तैयार हूँ: इसमें आपको सबसे ज़्यादा क्या परेशान कर रहा है?',
   DIVINITY_CLAIM:

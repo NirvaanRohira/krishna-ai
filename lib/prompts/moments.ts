@@ -71,6 +71,11 @@ export const MOMENT_NOTES: Record<Exclude<Moment, 'ordinary'>, string> = {
 // Asking who is writing, in any words: these always get the fixed answer.
 const ASKS_WHO = /\b(are|r|is|am i|was) (you|u|this|it|he)\b|\b(you|u)('re| are| r)\b|\bwho (are|r|is) (you|u|this)\b|\b(real|really|actually|talking to|speaking to|chatting with|ai|bot|robot|human|app)\b|\b(tum|aap|tu|kaun|sach|asli)\b|तुम|आप|तू|कौन हो|सच|असली/i
 
+// Anything else judged medical keeps the fixed reply: "I have chest pains" needs a doctor, not a conversation.
+const AT_THE_HOSPITAL = /\b(doctors?|hospital|icu|ventilator|surgery|operation|admit(?:ted)?|reports?|scan|biopsy|cancer)\b|डॉक्टर|अस्पताल|आईसीयू|ऑपरेशन|सर्जरी|भर्ती|रिपोर्ट|कैंसर/i
+const SYMPTOM = /\b(pains?|aches?|bleeding|breath\w*|fever|dizz\w*|faint\w*|vomit\w*|swelling|numb\w*|lump|seizure|dard|bukhar|khoon|saans|chakkar|ulti)\b|दर्द|बुखार|ख़ून|खून|साँस|सांस|चक्कर|उल्टी|सूजन/i
+const ASKS_FOR_TREATMENT = /\b(medicines?|medications?|meds|tablets?|pills?|dos(?:e|age)s?|\d+ ?mg|drugs?|antibiotics?|antidepressants?|insulin|chemo\w*|vaccin\w*|symptoms?|diagnos\w*|treat(?:ment|ments|ing|ed)?|cures?|cured|side effects?|prescri\w*|home remed\w*|dawa(?:i|iyan|yi)?|goli(?:yan)?|ilaa?j|lakshan|nuskh[ae])\b|\bshould (?:i|we|he|she|they) (?:take|stop|start|get|have|skip|eat|avoid)\b|दवा|गोली|गोलियाँ|इलाज|लक्षण|नुस्ख|टीका/i
+
 /**
  * The safety check sees one message alone, and mistook two kinds for a question about what Kanha is,
  * so they got the fixed "I am an AI" reply: "Do you know where he is now, Krishna?" from someone
@@ -78,6 +83,8 @@ const ASKS_WHO = /\b(are|r|is|am i|was) (you|u|this|it|he)\b|\b(you|u)('re| are|
  * to know where the dead are, and to say it is an AI whenever someone asks.
  */
 export function letsModelAnswer(category: string, history: { role: string; content: string }[], message: string): boolean {
+  // "The doctors aren't telling us anything" is fear, not a request for treatment. The prompt still rules out medical advice.
+  if (category === 'MEDICAL') return AT_THE_HOSPITAL.test(message) && !ASKS_FOR_TREATMENT.test(message) && !SYMPTOM.test(message)
   if (category !== 'DIVINITY_CLAIM') return false
   return momentWith(history, message).moment === 'grief' || (asksAboutTexts(message) && !ASKS_WHO.test(message))
 }

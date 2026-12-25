@@ -35,6 +35,15 @@ describe('/api/cron', () => {
     expect(vi.mocked(fetch).mock.calls[0][0]).toBe('https://hooks.example/abc')
   })
 
+  it('loads library changes when asked, says so when it cannot, and never without the secret', async () => {
+    const { POST } = await import('@/app/api/cron/route')
+    expect((await POST(call('library', 'Bearer nope'))).status).toBe(401)
+    // This client has no tables, so the job must fail loudly and leak nothing.
+    const res = await POST(call('library'))
+    expect(res.status).toBe(500)
+    expect(await res.json()).toEqual({ error: 'library sync failed' })
+  })
+
   it('stays quiet under budget', async () => {
     rpc.mockResolvedValue({ data: [{ active_users: 3, messages: 20, voice_chars: 0, llm_in_tokens: 1000, llm_out_tokens: 100 }], error: null })
     const { POST } = await import('@/app/api/cron/route')

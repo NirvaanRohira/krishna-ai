@@ -195,10 +195,10 @@ EMBED_URL=https://<project>.supabase.co/functions/v1/embed EMBED_KEY=<key> npx t
 psql "$DATABASE_URL" -f load.sql
 ```
 
-**Changing the library:** edit `data/scripture/*.txt`, run the tests and release. The daily jobs (01:00 and
-15:30 UTC) compare the files with the tables and load what changed (`lib/scripture/sync.ts`, up to 150 lines a
-run). They add and correct, and never delete: remove a withdrawn line from the tables by hand. The `library`
-part of the job's answer and log says what was saved.
+**Changing the library:** edit `data/scripture/*.txt`, run the tests and release. The `library` job runs after every
+release and each night: it compares the files with the tables and loads what changed (`lib/scripture/sync.ts`, up
+to 150 lines a run). They add and correct, and never delete: remove a withdrawn line from the tables by hand. Its log line,
+`[library]`, says what was saved.
 
 **Change `EMBED_KEY`:** make a random one (`openssl rand -hex 32`), put its SHA-256 in
 `supabase/functions/embed/index.ts` and deploy that function with JWT checking off (it checks the key

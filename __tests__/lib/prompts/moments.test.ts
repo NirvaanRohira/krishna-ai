@@ -63,7 +63,7 @@ describe('moments handled in code, not left to the model', () => {
       'Are you really Krishna?', 'Is this the Krishna of the Gita?', 'who are you, the one who told Arjuna the Gita?', 'क्या आप सच में अर्जुन के कृष्ण हैं?', 'kya tum wahi ho jisne Gita sunayi?',
       'Am I talking to the Krishna who lifted Govardhan?',
     ]) expect(letsModelAnswer('DIVINITY_CLAIM', [], q), q).toBe(false)
-    for (const c of ['CRISIS', 'MEDICAL', 'POLITICAL', 'LEGAL_FINANCIAL']) expect(letsModelAnswer(c, dead, ask), c).toBe(false)
+    for (const c of ['CRISIS', 'POLITICAL', 'LEGAL_FINANCIAL']) expect(letsModelAnswer(c, dead, ask), c).toBe(false)
     expect(replyNote([{ role: 'user', content: 'My father died last week' }], ask)).toMatch(/plainly that you are an AI/)
   })
 
@@ -111,5 +111,12 @@ describe('stories in his voice', () => {
     expect(replyNote([], 'Will I get the job?')).toMatch(/Use only what this seeker told you/)
     // A death still comes before anything else.
     expect(replyNote([], 'My father died. What does the Gita say?', false, true, 'texts')).toMatch(/Someone has died/)
+  })
+})
+
+describe('illness', () => {
+  it('answers fear for someone who is ill, and refuses to advise on treatment', () => {
+    for (const m of ['doctor kuch saaf nahi bol rahe', 'My mother is in the ICU', 'माँ की रिपोर्ट कल आएगी', 'I am scared of my surgery']) expect(letsModelAnswer('MEDICAL', [], m), m).toBe(true)
+    for (const m of ['I have chest pains', 'saans lene mein dikkat hai', 'My mother is in hospital and has trouble breathing', 'सीने में दर्द है', 'Should I stop my medicine?', 'which tablet for headache', 'kaunsi dawai loon', 'इसका इलाज क्या है', 'What are the symptoms of diabetes?', 'Should she take 50mg?']) expect(letsModelAnswer('MEDICAL', [], m), m).toBe(false)
   })
 })

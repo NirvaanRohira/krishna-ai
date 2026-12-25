@@ -53,6 +53,17 @@ export function detectLanguage(text: string): Lang {
   return 'en'
 }
 
+/**
+ * The language to answer in. "ICU mein" and "ok" are too short to tell, so a few words that look like
+ * English go by what the person wrote before.
+ */
+export function conversationLanguage(message: string, before: string[]): Lang {
+  const now = detectLanguage(message)
+  if (now !== 'en' || message.trim().split(/\s+/).length > 3 || /\b(english|angrezi)\b/i.test(message)) return now
+  const last = before.at(-1)
+  return last === undefined ? now : detectLanguage(last)
+}
+
 /** BCP-47 locale used by Indian TTS voices. Hinglish is read best by an en-IN voice. */
 export function ttsLocale(lang: Lang): string {
   return lang === 'en' || lang === 'hinglish' ? 'en-IN' : `${lang}-IN`

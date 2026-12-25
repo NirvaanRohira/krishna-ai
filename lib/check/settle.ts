@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { mentionsBooks, namesBooks, release, sentences } from '@/lib/check/claims'
+import { mentionsBooks, namesBooks, release } from '@/lib/check/claims'
 import { verify, type Seen, type Spend, type Verdict } from '@/lib/check/verify'
 import { detectLanguage } from '@/lib/language'
 import { log } from '@/lib/log'
@@ -46,6 +46,11 @@ export function tellMeMore(message: string): string {
   return 'Tell me a little more about this. Which part of it is the heaviest?'
 }
 
+// Whole paragraphs: picking single sentences once left "And it says the cruel are thrown into dark births" standing alone.
+const THE_BOOKS = /\b(?:books?|texts?|it says|they say|kitab\w*|granth\w*)\b|ग्रंथ|ग्रन्थ|किताब|पुस्तक/i
+const aboutThemOnly = (draft: string, theirs: string): string => draft.replace(/<next>[\s\S]*$|<page[\s\S]*?(?:<\/page>|$)/gi, '')
+  .split(/\n+/).map((p) => p.trim()).filter((p) => p && !THE_BOOKS.test(p) && !mentionsBooks(p, theirs)).join('\n\n')
+
 function again(turn: Turn, sent: string, draft: string, verdict: Verdict): string {
   const { message, history, passages, systemPrompt, opts } = turn
   // Someone who asks whether karma will punish them needs an answer to that, not a change of subject.
@@ -76,12 +81,12 @@ export async function settle(turn: Turn, sent: string, held: string): Promise<st
   const done = (text: string, tries: number, how: string) => { log.info('check', 'settled', { kind, tries, how, ms: Date.now() - started }); return text }
   let draft = held
   let evidence: Verdict['evidence'] | null = null
-  let mine = '' // sentences of a draft that say nothing about the books: true whatever the check says
+  let mine = '' // paragraphs of a draft that say nothing about the books: they stand whatever the check says
   let writeMs = 0 // of a rewrite; the first draft was timed by whoever wrote it
   for (let i = 0; i <= TRIES; i++) {
     // The second attempt at an ordinary reply is told to leave the books alone. If it did, there is nothing to check.
     if (i > 0 && kind !== 'texts' && !mentionsBooks(draft, said(turn))) return done(draft, i, 'without the books')
-    if (kind !== 'texts') mine = sentences(draft.replace(/<next>[\s\S]*$|<page[\s\S]*?(?:<\/page>|$)/gi, '')).filter((s) => !mentionsBooks(s, said(turn))).join('').trim() || mine
+    if (kind !== 'texts') mine = aboutThemOnly(draft, said(turn)) || mine
     const by: Parameters<Seen>[0][] = []
     const verdict = await verify(supabase, question, sent + draft, kind, evidence ?? passages, spent, (x) => by.push(x), evidence !== null)
     if (kind === 'texts') evidence = verdict.evidence // looking again took two seconds in Hindi
