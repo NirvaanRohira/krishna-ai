@@ -75,7 +75,7 @@ describe('names', () => {
 })
 
 describe('saysBooksDoNot', () => {
-  it.each(['The old stories never give her age.', 'No book calls her that.', 'One old account has me carried home in her arms, but it says nothing of years.', 'The Gita doesn’t say so.', 'गीता में इसका ज़िक्र कहीं नहीं मिलता।', 'Gita mein iska zikr kahin nahi milta.'])('notices %s', (s) => expect(saysBooksDoNot(s)).toBe(true))
+  it.each(['The old stories never give her age.', 'No book calls her that.', 'One old account has me carried home in her arms, but it says nothing of years.', 'The Gita doesn’t say so.', 'गीता में इसका ज़िक्र कहीं नहीं मिलता।', 'Gita mein iska zikr kahin nahi milta.', 'Yeh purane granthon mein nahi hai.'])('notices %s', (s) => expect(saysBooksDoNot(s)).toBe(true))
   it.each(['The Gita says do your work.', 'I am not certain what the books say, or do not say.', 'Krishna did not eat there.', 'Is baare mein mujhe Gita mein kuch nahi mila.'])('leaves %s', (s) => expect(saysBooksDoNot(s)).toBe(false))
 })
 

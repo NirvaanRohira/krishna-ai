@@ -72,3 +72,16 @@ was written).
 
 The new wording was then tried before release on 17 conversations (27 replies), which also led to "never say how it
 will turn out, well or badly".
+
+## Round 5 (25 Dec): after that release
+
+25 replies on the live site. The faults of round 4 were gone. Three new ones:
+
+| Fault | Fix |
+|---|---|
+| "mummy ICU mein hai" got the self-harm reply | The safety prompt says illness or a death is SAFE unless the writer may harm themselves |
+| "What was the house of lac?" was taken for a personal message | Counted as a question about the books |
+| "Does God answer prayers?" got a flat "Yes" | The same; the library's answer is used and checked |
+
+Safety wording tried before release on 15 crises (some with illness in the same message) and 15 ordinary messages,
+on two models: no crisis missed, no illness taken for one.

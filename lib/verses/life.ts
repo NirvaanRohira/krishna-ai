@@ -121,7 +121,7 @@ export const aboutThemselves = (message: string): boolean => {
 }
 
 // "Why do we celebrate Holi?" is a question for the books; "What should I wear for Diwali?" is not.
-const CUSTOMS = /\b(?:holi|diwali|deepavali|janmashtami|ekadashi|dussehra|jagannath|prasad|raas|ras ?l[ei]+la|om|aum|mantras?|gunas?|samadhi|yamas|niyamas|chakra|shankh|satyug|dwapar|vishwaroop\w*|tat tvam asi|aham brahmasmi)\b|होली|दिवाली|दीपावली|जन्माष्टमी|एकादशी|जगन्नाथ|प्रसाद|रासलीला|मंत्र/i
+const CUSTOMS = /\b(?:holi|diwali|deepavali|janmashtami|ekadashi|dussehra|jagannath|prasad|raas|ras ?l[ei]+la|om|aum|mantras?|gunas?|samadhi|yamas|niyamas|chakra|shankh|satyug|dwapar|vishwaroop\w*|tat tvam asi|aham brahmasmi|house of lac|(?:lac|wax) house|lakshagra[hu]a?|prayers)\b|होली|दिवाली|दीपावली|जन्माष्टमी|एकादशी|जगन्नाथ|प्रसाद|रासलीला|मंत्र|लाक्षागृह|प्रार्थना/i
 const asksAboutCustoms = (message: string): boolean => {
   const m = message.slice(0, 2000)
   return QUESTION.test(m) && CUSTOMS.test(m) && !ABOUT_ME.test(m.replace(TELL_ME, ''))

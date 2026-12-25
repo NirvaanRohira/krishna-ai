@@ -48,8 +48,8 @@ describe('the verses Kanha can use', () => {
       'My friend Karna stopped talking to me', 'मेरी बहन राधा मुझसे नाराज़ है', 'I had a fight with Radha', 'Krishna, what should I do about work?', 'Krishna, are you there?',
       'Did Krishna take my father from me?', 'Did you ever hear my prayers?', 'Why did you let my mother suffer?', 'Can you help?', 'Sanjay is my boss',
     ]) expect(asksAboutTexts(q), q).toBe(false)
-    for (const q of ['Why is Holi linked to Krishna?', 'What are the three gunas?', 'Diwali kaise shuru hui, kahani batao', 'What is Om?']) expect(asksAboutTexts(q), q).toBe(true)
-    for (const q of ['What should I wear for Diwali?', 'Holi pe akela hoon', 'How do I survive Diwali with my in-laws?']) expect(asksAboutTexts(q), q).toBe(false)
+    for (const q of ['Why is Holi linked to Krishna?', 'What are the three gunas?', 'Diwali kaise shuru hui, kahani batao', 'What is Om?', 'What was the house of lac?', 'Does God answer prayers?']) expect(asksAboutTexts(q), q).toBe(true)
+    for (const q of ['What should I wear for Diwali?', 'Holi pe akela hoon', 'How do I survive Diwali with my in-laws?', 'Why are my prayers never answered?']) expect(asksAboutTexts(q), q).toBe(false)
     for (const q of ['My brother insulted my wife', 'मन शांत नहीं रहता', 'Mera breakup ho gaya']) expect(asksAboutTexts(q), q).toBe(false)
   })
 })
