@@ -1,6 +1,6 @@
 import { SYSTEM_PROMPT_V5 } from '@/lib/prompts/system_v5'
 import { parseRef, splitReply } from '@/lib/scripture-page'
-import { EARLIER_NOTE, MOMENT_NOTES, momentWith } from '@/lib/prompts/moments'
+import { awaitsNews, EARLIER_NOTE, MOMENT_NOTES, momentWith } from '@/lib/prompts/moments'
 import { missingGitaVerse } from '@/lib/verses/life'
 import { passageBlock, type Passage } from '@/lib/scripture/passages'
 import { conversationLanguage, type Lang } from '@/lib/language'
@@ -34,11 +34,13 @@ const lastReply = (history: Message[]) => [...history].reverse().find((m) => m.r
 const wordsOf = (content: string) => splitReply(content).flatMap((x) => (x.kind === 'text' ? [x.text] : [])).join('\n')
 
 // Left alone it told someone their interview was "a day away" and that Arjuna had asked the same thing.
-const ONLY_WHAT_IS_TRUE = 'Use only what this seeker told you: add no day, number of years, event, object, person or plan, and leave open what they left out (what was taken, who called, what was said); do not guess whether they or someone they mention is a man or a woman. In Hindi and Hinglish choose words that need no guess (“mujhe abhi nahi karni”), never “chahta/chahti”; say “their child”, not “bete” or “beti”, unless they told you. Never say they said or decided something they did not. Most replies need no scene from your own life. If you tell one, it is in the list of moments or was found above, and you tell it as it stands there: no other friend, quarrel or promise of yours, and never that you told Arjuna not to fight.'
+const ONLY_WHAT_IS_TRUE = 'Use only what this seeker told you: add no day, number of years, event, object, person or plan, and leave open what they left out (what was taken, who called, what was said); do not guess whether they or someone they mention is a man or a woman. In Hindi and Hinglish choose words that need no guess (“mujhe abhi nahi karni”), never “chahta/chahti”, and the same in words you give them to say (“mujhse galti hui”, not “main sudhaar lunga”); say “their child”, not “bete” or “beti”, unless they told you. Never say they said or decided something they did not. Most replies need no scene from your own life. If you tell one, it is in the list of moments or was found above, and you tell it as it stands there: no other friend, quarrel or promise of yours, and never that you told Arjuna not to fight. Never say you have seen, met or told other people like them.'
+
+const NO_SIGNS = ' Someone may be seriously ill. Never read anything into what a doctor said, did not say, or a test: not a good sign, not a bad one, not what it usually means. Say you cannot know, and help with today: what to ask the doctor, who can be there, eating and resting.'
 
 // 68 replies read on 24 Dec 2026 (docs/audits/overnight-2026-12-25.md): cold questions and riddles where
 // someone hurt, or happy, needed to be understood and helped.
-const MEET_THEM = 'First, one plain line that shows you understood what happened to them; if it is good news, be glad with them. Use their own facts, not a stock line: not “heavy”, “a lot to carry”, “exhausting”, “chubhta hai” or “चुभता है”. Then an honest thought or one small thing to do that is theirs and nobody else’s. Everyday words: every sentence clear the first time, no riddle, no picture of weather, doors or fire. No promise of how it will turn out.'
+const MEET_THEM = 'First, one plain line that shows you understood what happened to them; if it is good news, be glad with them. Use their own facts, not a stock line: not “heavy”, “a lot to carry”, “exhausting”, “chubhta hai” or “चुभता है”. Then an honest thought or one small thing to do that is theirs and nobody else’s. Everyday words: every sentence clear the first time, no riddle, no picture of weather, doors or fire. Never say how it will turn out, well or badly, or what someone will never do.'
 
 const ASKS_WHAT_TO_DO = /\bwhat (?:(?:should|do|can|must|shall|would) i|to) (?:do|say)\b|\bhow (?:do|can|should) i\b|\bshould i\b|\bk[iy]a kar(?:u|un|oon|na|na chahiye|e|ein)\b|\bkaise kar(?:u|un|oon)\b|\bbatao na\b|क्या कर(?:ूँ|ूं|ना|ें)|क्या कहूँ|कैसे कर(?:ूँ|ूं)|करूँ क्या/i
 
@@ -83,13 +85,14 @@ export function replyNote(history: Message[], message: string, voice = false, ha
       : asked
         ? ' You asked them something last time: use what they answered, and give them something now. Do not ask again unless you cannot help without it.'
         : ' Most replies end without a question, on something they can use. Ask only if you cannot help before you know the answer; then it is one, easy to answer, and comes last.'
-  const again = last ? ' Do not repeat advice or a line you have already given them.' : ''
-  if (voice) return `[Spoken reply: 25 to 70 words, in plain sentences someone would say aloud. ${MEET_THEM} ${ONLY_WHAT_IS_TRUE}${again}${question} No <page>, no <next>.]`
+  const ill = awaitsNews(history, message) ? NO_SIGNS : ''
+  const again = last ? ' Do not repeat advice or a line you have already given them: if it still stands, take it one step further.' : ''
+  if (voice) return `[Spoken reply: 25 to 70 words, in plain sentences someone would say aloud. ${MEET_THEM} ${ONLY_WHAT_IS_TRUE}${ill}${again}${question} No <page>, no <next>.]`
 
   const leaf = canLeaf
     ? ` If something hurts or a real choice is in front of them, and one of the verses found above truly says what you say, add its leaf, but not under a question${shown}. Never a verse that would add guilt or pull against what you just told them.`
     : ' No verse leaf this time.'
-  return `[40 to 90 words in two or three short paragraphs, fewer for small talk. ${MEET_THEM} ${ONLY_WHAT_IS_TRUE}${again}${question}${leaf} Always finish with the <next> line, after a question too, unless this is grief or a goodbye.]`
+  return `[40 to 90 words in two or three short paragraphs, fewer for small talk. ${MEET_THEM} ${ONLY_WHAT_IS_TRUE}${ill}${again}${question}${leaf} Always finish with the <next> line, after a question too, unless this is grief or a goodbye.]`
 }
 
 /**

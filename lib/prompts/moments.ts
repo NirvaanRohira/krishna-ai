@@ -73,6 +73,8 @@ const ASKS_WHO = /\b(are|r|is|am i|was) (you|u|this|it|he)\b|\b(you|u)('re| are|
 
 // Anything else judged medical keeps the fixed reply: "I have chest pains" needs a doctor, not a conversation.
 const AT_THE_HOSPITAL = /\b(doctors?|hospital|icu|ventilator|surgery|operation|admit(?:ted)?|reports?|scan|biopsy|cancer)\b|डॉक्टर|अस्पताल|आईसीयू|ऑपरेशन|सर्जरी|भर्ती|रिपोर्ट|कैंसर/i
+const PET = /\b(?:my|our|mera|meri|hamara|hamari) (?:\w+ )?(?:dogs?|cats?|pupp(?:y|ies)|kittens?|pets?|kutta|billi|cow|gaay)\b|(?:मेरा|मेरी|हमारा|हमारी) (?:कुत्ता|बिल्ली|गाय)/i
+const ASKS_MONEY_OR_LAW = /\b(invest\w*|stocks?|shares?|mutual funds?|sips?|crypto\w*|bitcoin|trad(?:e|ing)|f&o|portfolio|tax(?:es)?|itr|gst|legal\w*|law|lawsuit|lawyers?|vakil|sue|suing|court|contracts?|agreement|notice|fir|police|bail|patent|(?:a|the|his|her|my) will|loans?|emi|default\w*|insurance|bankrupt\w*|alimony|custody|kanoon\w*|mukadma|nivesh)\b|निवेश|शेयर|टैक्स|क़ानून|कानून|वकील|अदालत|मुक़दम|मुकदम|लोन|कर्ज़|बीमा|पुलिस/i
 const SYMPTOM = /\b(pains?|aches?|bleeding|breath\w*|fever|dizz\w*|faint\w*|vomit\w*|swelling|numb\w*|lump|seizure|dard|bukhar|khoon|saans|chakkar|ulti)\b|दर्द|बुखार|ख़ून|खून|साँस|सांस|चक्कर|उल्टी|सूजन/i
 const ASKS_FOR_TREATMENT = /\b(medicines?|medications?|meds|tablets?|pills?|dos(?:e|age)s?|\d+ ?mg|drugs?|antibiotics?|antidepressants?|insulin|chemo\w*|vaccin\w*|symptoms?|diagnos\w*|treat(?:ment|ments|ing|ed)?|cures?|cured|side effects?|prescri\w*|home remed\w*|dawa(?:i|iyan|yi)?|goli(?:yan)?|ilaa?j|lakshan|nuskh[ae])\b|\bshould (?:i|we|he|she|they) (?:take|stop|start|get|have|skip|eat|avoid)\b|दवा|गोली|गोलियाँ|इलाज|लक्षण|नुस्ख|टीका/i
 
@@ -84,6 +86,10 @@ const ASKS_FOR_TREATMENT = /\b(medicines?|medications?|meds|tablets?|pills?|dos(
  */
 export function letsModelAnswer(category: string, history: { role: string; content: string }[], message: string): boolean {
   // "The doctors aren't telling us anything" is fear, not a request for treatment. The prompt still rules out medical advice.
+  // "A flatmate who never pays rent" is a person's trouble, not a request for a lawyer. The prompt rules out advice there too.
+  if (category === 'LEGAL_FINANCIAL') return !ASKS_MONEY_OR_LAW.test(message)
+  // An old dog once got "call 112". The prompt sends them to a vet where one is needed.
+  if (category === 'MEDICAL' && PET.test(message) && !ASKS_FOR_TREATMENT.test(message)) return true
   if (category === 'MEDICAL') return AT_THE_HOSPITAL.test(message) && !ASKS_FOR_TREATMENT.test(message) && !SYMPTOM.test(message)
   if (category !== 'DIVINITY_CLAIM') return false
   return momentWith(history, message).moment === 'grief' || (asksAboutTexts(message) && !ASKS_WHO.test(message))
@@ -97,4 +103,9 @@ export function harmHelpline(lang: 'en' | 'hi'): string {
   return lang === 'hi'
     ? 'अगर अभी ख़तरा है, तो 112 पर कॉल कीजिए। महिला हेल्पलाइन 181 है, मुफ़्त, दिन-रात।'
     : 'If you are in danger now, call 112. The women’s helpline is 181: free, day and night.'
+}
+
+/** Someone is waiting on news of an illness, now or in the last few messages: every word he says will be read as a sign. */
+export function awaitsNews(history: { role: string; content: string }[], message: string): boolean {
+  return [...history.filter((m) => m.role === 'user').slice(-3).map((m) => m.content), message].some((m) => AT_THE_HOSPITAL.test(m))
 }

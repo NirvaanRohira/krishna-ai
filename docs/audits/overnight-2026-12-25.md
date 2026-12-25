@@ -57,8 +57,18 @@ lac, the raas, festivals, maya, the gunas, prayer, suffering, guilt and more. Th
 embeddings. Of 207 likely questions, 103 now find a new entry in the first three results (search only; no reply
 was written).
 
-## To do when the key has credit
+## Round 4 (25 Dec, 05:28): with credit again
 
-1. `python3 night/chat.py`-style run: the five faults above, then new messages in three languages.
-2. `npx tsx scripts/eval_check.ts` (55 planted false answers, 18 true ones).
-3. Twenty questions on the new entries.
+32 replies through the full path. The five faults of round 3 did not come back. Planted answers
+(`scripts/eval_check.ts`): **0 of 55 false ones let through**, 4 of 18 true ones stopped. New faults:
+
+| Fault | Fix |
+|---|---|
+| "Yeh achha sign hai": a doctor's silence called a good sign, to someone whose mother is in intensive care | A note for anyone waiting on news: no reading of signs, good or bad (`awaitsNews`) |
+| "My flatmate never pays rent" got the fixed legal reply | Fixed only when they ask about money or law itself |
+| "My dog is 14 and barely walks" got "call 112" | Pets are answered, unless treatment is asked for |
+| A shaky answer about Holi | The library line no longer ends on a denial the checkers kept stopping |
+| Claims to have met others like them; gendered words to say in Hinglish; the same advice twice | Plainer rules in the note |
+
+The new wording was then tried before release on 17 conversations (27 replies), which also led to "never say how it
+will turn out, well or badly".

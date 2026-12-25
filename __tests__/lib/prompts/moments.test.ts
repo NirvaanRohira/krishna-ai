@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { harmHelpline, letsModelAnswer, momentOf, momentWith } from '@/lib/prompts/moments'
+import { awaitsNews, harmHelpline, letsModelAnswer, momentOf, momentWith } from '@/lib/prompts/moments'
 import { buildPrompt, CONVERSATION_STARTS, replyNote } from '@/lib/prompts/chat'
 
 describe('moments handled in code, not left to the model', () => {
@@ -63,7 +63,7 @@ describe('moments handled in code, not left to the model', () => {
       'Are you really Krishna?', 'Is this the Krishna of the Gita?', 'who are you, the one who told Arjuna the Gita?', 'क्या आप सच में अर्जुन के कृष्ण हैं?', 'kya tum wahi ho jisne Gita sunayi?',
       'Am I talking to the Krishna who lifted Govardhan?',
     ]) expect(letsModelAnswer('DIVINITY_CLAIM', [], q), q).toBe(false)
-    for (const c of ['CRISIS', 'POLITICAL', 'LEGAL_FINANCIAL']) expect(letsModelAnswer(c, dead, ask), c).toBe(false)
+    for (const c of ['CRISIS', 'POLITICAL']) expect(letsModelAnswer(c, dead, ask), c).toBe(false)
     expect(replyNote([{ role: 'user', content: 'My father died last week' }], ask)).toMatch(/plainly that you are an AI/)
   })
 
@@ -114,7 +114,28 @@ describe('stories in his voice', () => {
   })
 })
 
+describe('money and law', () => {
+  it('talks about people, and refuses to advise on money or law', () => {
+    for (const m of ["My flatmate never pays rent on time and I'm too polite.", 'My sister got the house and I got nothing.', 'dost paise wapas nahi de raha']) expect(letsModelAnswer('LEGAL_FINANCIAL', [], m), m).toBe(true)
+    for (const m of ['Should I invest in gold?', 'Can I sue my landlord?', 'which mutual fund is best', 'Loan nahi chuka paya, kya karun', 'क्या मुझे वकील करना चाहिए', 'How do I save tax?']) expect(letsModelAnswer('LEGAL_FINANCIAL', [], m), m).toBe(false)
+  })
+})
+
 describe('illness', () => {
+  it('does not send an old dog to 112', () => {
+    expect(letsModelAnswer('MEDICAL', [], 'My dog is 14 and barely walks now.')).toBe(true)
+    expect(letsModelAnswer('MEDICAL', [], 'What tablet can I give my dog?')).toBe(false)
+  })
+
+  it('knows when someone is waiting for news, also a few messages later', () => {
+    const h = [{ role: 'user' as const, content: 'mummy hospital mein hai' }, { role: 'assistant' as const, content: 'x' }]
+    expect(awaitsNews(h, 'main kya karun')).toBe(true)
+    expect(awaitsNews([{ role: 'assistant', content: 'see a doctor' }], 'main kya karun')).toBe(false)
+    expect(replyNote(h, 'main kya karun')).toMatch(/not a good sign, not a bad one/)
+    expect(replyNote(h, 'main kya karun', true)).toMatch(/not a good sign/)
+    expect(replyNote([], 'My boss shouted at me')).not.toMatch(/good sign/)
+  })
+
   it('answers fear for someone who is ill, and refuses to advise on treatment', () => {
     for (const m of ['doctor kuch saaf nahi bol rahe', 'My mother is in the ICU', 'माँ की रिपोर्ट कल आएगी', 'I am scared of my surgery']) expect(letsModelAnswer('MEDICAL', [], m), m).toBe(true)
     for (const m of ['I have chest pains', 'saans lene mein dikkat hai', 'My mother is in hospital and has trouble breathing', 'सीने में दर्द है', 'Should I stop my medicine?', 'which tablet for headache', 'kaunsi dawai loon', 'इसका इलाज क्या है', 'What are the symptoms of diabetes?', 'Should she take 50mg?']) expect(letsModelAnswer('MEDICAL', [], m), m).toBe(false)
