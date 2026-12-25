@@ -32,3 +32,33 @@ same 36 messages and 8 conversations, and 25 messages he had not seen: 93 replie
 cold openings and promises were gone; "what should I do?" was answered each time. Greetings now skip the
 search and the small model. Left over: now and then he still guesses whether someone is a man or a woman.
 **Spend so far: $0.16.**
+
+## Round 3 (25 Dec, 05:05): the new prompt on the live site
+
+12 single messages and 3 conversations (23 replies) through the full path, with the checks. Median 2.3 s,
+slowest 14.6 s. Faults found, all fixed in `3021922`:
+
+| Fault | Fix |
+|---|---|
+| "Will karma punish me? I lied to my mother" was stitched together from leftover sentences | Only whole paragraphs that say nothing about the books are kept (`lib/check/settle.ts`); a checked library line on guilt (tradition 6.49) |
+| "doctor kuch saaf nahi bol rahe" (mother in intensive care) got the cold fixed medical reply | Fear for someone in hospital gets a real reply; symptoms and treatment questions keep the fixed one, now with 112 |
+| "ICU mein" was answered in English | A message of three words or fewer goes by the language before it |
+| A stolen "bottle of nail polish" nobody had mentioned | Writer temperature 0.7 instead of the default 1, and a plainer rule |
+| "mera startup fail ho gaya" was treated as small talk | The small model is told trouble is never small talk |
+
+**Not retested:** at 05:12 the OpenRouter key reached its $2.00 total limit, most of it used by these and earlier
+tests. The fixes above pass their automated tests, but no reply has been written with them yet.
+
+## The library
+
+51 new checked entries (1,481 to 1,532 passages): the Pandavas' last journey, the Yaksha's questions, the house of
+lac, the raas, festivals, maya, the gunas, prayer, suffering, guilt and more. They load by themselves now: the
+`library` job runs after each release and every night. Checked in the live tables: 1,532 passages, all with
+embeddings. Of 207 likely questions, 103 now find a new entry in the first three results (search only; no reply
+was written).
+
+## To do when the key has credit
+
+1. `python3 night/chat.py`-style run: the five faults above, then new messages in three languages.
+2. `npx tsx scripts/eval_check.ts` (55 planted false answers, 18 true ones).
+3. Twenty questions on the new entries.
